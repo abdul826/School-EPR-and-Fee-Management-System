@@ -1,0 +1,6 @@
+{
+  "name": "School ERP Documentation Package",
+  "description": "Comprehensive PRD, technical architecture, database schema, REST API specs, UI/UX guide, and Claude AI development handoff package for a School ERP & Fee Management System based on YouTube video NgqRWqiO5ls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
