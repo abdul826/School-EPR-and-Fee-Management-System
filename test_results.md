@@ -284,3 +284,10 @@ Mutation check: disabling the dependent-records check → the blocking test fail
 | Mutation checks — removing the TC slot claim → TC test failed; reading admission numbers outside the transaction → import test failed (both restored) | — | ✅ |
 | Browser E2E on demo-school (`npm run tenant:sync-indexes -w server` first): CSV import of 5 students (`DPS-2026-0001…0005`), Students toolbar incl. ID cards, ID cards print preview (front + mirrored back with real branding), delete from drawer with reason → drawer closes → Recycle Bin → Restore | — | ✅ |
 | **Totals** | **220 server + 81 client** | **all passed** (lint clean) |
+## 2026-12-31 — Milestone M4.1 (Fee heads & fee policies)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/unit.money.test.js` — exact annual spread (₹2,500 → 4 × ₹209 + 8 × ₹208, Σ = annual; every amount ₹1…₹5,000 adds up; odd paise amounts), percent and proration rounding | 4 | ✅ |
+| `server/tests/feeSetup.integration.test.js` — heads: duplicates in any case/spacing 409, list by name, one transport head (optional, never spread/concession), edit/deactivate, audited; policies: defaults (late fee off, FULL_ANNUAL), enabled late fee needs per-day amount + cap + integer paise + grace ≤ 365, per-head overrides validated (unknown policy/head, duplicates), audit before/after; teacher 403; School B isolation | 7 | ✅ |
+| **Totals** | **231 server + 81 client** | **all passed** (lint clean) |

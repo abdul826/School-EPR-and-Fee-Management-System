@@ -58,7 +58,22 @@ Code-review fixes (M3.11): cancelling a TC frees the TC slot so a corrected TC c
 
 Phase 2 was merged to `main` via PR #1 (`b674b44`).
 
-## Phase 4–9 — Planned
+## Phase 4 — Fee engine — **In Progress** (branch `phase-4/fee-engine`)
+Planned milestones (2026-12-31): M4.1 fee heads + fee policies · M4.2 fee structures (exact spread, bulk setup) + transport bulk update · M4.3 fee generation engine (monthly / multi-month, policies, concessions, batches, undo) · M4.4 regeneration, extra charges, write-off, bill lock, invoices API · M4.5 client Fee Setup + Fee Policies · M4.6 client Fee Generation + student fee ledger · M4.7 verification.
+
+| Milestone | Status | Notes |
+|---|---|---|
+| M4.1 Money helpers (paise, exact spread, percent, proration), fee heads (optional transport head, spread, new-admission concession), fee policies (late fee with mandatory cap, mid-session policy with per-head override), all audited | Completed | 231 server tests |
+| M4.2 Fee structures + bulk setup + transport bulk update | Planned | |
+| M4.3 Fee generation engine | Planned | |
+| M4.4 Regeneration, extra charges, write-off, bill lock, invoices | Planned | |
+| M4.5 Client Fee Setup + Fee Policies | Planned | |
+| M4.6 Client Fee Generation + student fee ledger | Planned | |
+| M4.7 Phase 4 verification | Planned | |
+
+Phase 3 was merged to `main` via PR #2 (`a8f301a`).
+
+## Phase 5–9 — Planned
 See roadmap. Phase 10 (AWS deployment) — Deferred.
 
 ## Business decisions — **Recorded 2026-12-31**
