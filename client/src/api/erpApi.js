@@ -16,7 +16,7 @@ const unwrap = (response) => response.data;
 export const erpApi = createApi({
   reducerPath: 'erpApi',
   baseQuery: axiosBaseQuery,
-  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport', 'Students'],
+  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport', 'Students', 'Promotions'],
   endpoints: (build) => ({
     publicSchoolInfo: build.query({
       query: () => ({ url: '/public/school-info' }),
@@ -242,6 +242,26 @@ export const erpApi = createApi({
       transformResponse: unwrap,
       invalidatesTags: ['Students'],
     }),
+    promotionPreview: build.query({
+      query: (params) => ({ url: '/promotions/preview', params }),
+      transformResponse: unwrap,
+      providesTags: ['Students'],
+    }),
+    promotions: build.query({
+      query: () => ({ url: '/promotions' }),
+      transformResponse: unwrap,
+      providesTags: ['Promotions'],
+    }),
+    runPromotion: build.mutation({
+      query: (body) => ({ url: '/promotions', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students', 'Promotions'],
+    }),
+    undoPromotion: build.mutation({
+      query: ({ id, reason }) => ({ url: `/promotions/${id}/undo`, method: 'post', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students', 'Promotions'],
+    }),
   }),
 });
 
@@ -289,4 +309,8 @@ export const {
   useBulkAddStudentsMutation,
   useGrantClassAccessMutation,
   useStudentAccessMutation,
+  usePromotionPreviewQuery,
+  usePromotionsQuery,
+  useRunPromotionMutation,
+  useUndoPromotionMutation,
 } = erpApi;

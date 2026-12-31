@@ -212,7 +212,7 @@ export function BulkAddDialog({ open, onClose, masters }) {
 }
 
 /** Export / Import / Bulk add buttons for the Students toolbar (IMG-04 row 1). */
-export function TransferToolbar({ params, masters }) {
+export function TransferToolbar({ params, masters, beforeBulkAdd }) {
   const [dialog, setDialog] = useState(null);
   const [error, setError] = useState(null);
   const exportAs = async (format) => {
@@ -235,6 +235,7 @@ export function TransferToolbar({ params, masters }) {
       <Button variant="outline" onClick={() => exportAs('pdf')}>
         <FileText /> Export PDF
       </Button>
+      {beforeBulkAdd}
       <Button variant="outline" onClick={() => setDialog('bulk')}>
         <Plus /> Bulk add
       </Button>

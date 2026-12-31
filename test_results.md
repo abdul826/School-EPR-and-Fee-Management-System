@@ -243,3 +243,12 @@ Decision: transport details are not part of import (set per student after import
 | `client/src/access.test.jsx` — weak common password stopped client-side; individual mode shows printable credentials; Give access from the drawer shows the one-time password | 2 | ✅ |
 
 Decision recorded: the demo's `@class1` style password is not accepted; the common password follows the same policy as every account (≥10 chars, letters + digits) and must be changed at first sign-in (Q-03, H-03).
+## 2026-12-31 — Milestone M3.7 (Promotion & Undo Services)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/promotion.integration.test.js` — preview (students by roll, next class, same-name target section; target session must be later); promote with one retained (new enrollments, old ones PROMOTED/RETAINED, history kept, `isNewAdmission` false next year); second promotion of the same students 409; retained id outside section 400; final class → PASSED_OUT; `NO_NEXT_CLASS` without a final class; explicit target section when no same-name section; undo requires a reason; undo blocked (`UNDO_BLOCKED`) by a new-session record in a collection with `enrollmentId`; undo blocked by a later promotion until that one is undone; exact undo (back to ENROLLED with original roll numbers, new-year enrollments removed), only once; pass-out undo restores ACTIVE; audited; teacher 403; School B isolation | 10 | ✅ |
+| `client/src/promotion.test.jsx` — Promote Class modal (final class shown, preview, retain checkbox, exact payload); Undo Services list, reason required, blocked reasons listed, retry | 2 | ✅ |
+| **Totals** | **181 server + 71 client** | **all passed** |
+
+Mutation check: disabling the dependent-records check → the blocking test failed ✅ (restored).
