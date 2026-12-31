@@ -310,4 +310,11 @@ Mutation check: disabling the dependent-records check → the blocking test fail
 | Suite | Tests | Result |
 |---|---|---|
 | `server/tests/feeAdjustments.integration.test.js` — regeneration: preview writes nothing; Aug–Mar without Transport turns ₹3,209 into ₹2,109 (old bills cancelled and kept, earlier months unchanged, batch not undoable); months with a payment or hand-made write-off are never touched (`lockedPeriods`); previous dues stay on one live bill; unknown head / left student / class without structure / reversed range rejected; extra charges: separate `EXTRA` bill, optional fee head, validation (zero, fractional, empty, unknown head, left student, unknown student); write-off & concessions: fixed amount, percentage of balance, whole-balance write-off → status PAID with a record, limited to what is owed, reason required, allowed on a part-paid bill, reverse once (not twice, not new-admission); cancel: reason, once only, `BILL_LOCKED` 409 for a paid bill; student ledger: totals billed / paid / remaining up to a month, late fee under the current policy; teacher 403 on every route, School B gets 404 | 16 | ✅ |
-| **Totals** | **292 server + 81 client** | **full run at M4.5** |
+| **Totals** | **292 server + 81 client** | **all passed** |
+## 2026-12-31 — Milestone M4.5 (Client: Fee Setup & Fee policies)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/fees.test.jsx` — exact spread parity with the server (₹2,500 → 4 × ₹209 + 8 × ₹208; every amount ₹1…₹3,000 adds up); heads list with Optional / Spread /12 / New admissions badges; add head (flags in payload); remove head; new structure: live "≈ ₹209/mo" hint, monthly total excludes transport and concessions, exact PUT payload (spread, transport fallback, percentage concession); edit keeps class fixed and shows current amounts; invalid amount shows a row error and sends nothing; bulk setup payload + skipped classes message; Update Transport Fees preview → apply (two calls: dryRun true, then false); Fee policies: late fee hidden until enabled, example sentence, payload in paise; mid-session default + per-head rule; server validation message shown | 13 | ✅ |
+| `client/src/App.test.jsx` — placeholder check now uses Collect Fee (Phase 5) because Fee Setup is implemented | 10 | ✅ |
+| **Totals** | **292 server + 94 client** | **all passed** (lint + production build clean) |

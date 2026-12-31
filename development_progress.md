@@ -67,7 +67,7 @@ Planned milestones (2026-12-31): M4.1 fee heads + fee policies Â· M4.2 fee str
 | M4.2 Fee structures (exact monthly installments, per-item spread, new-admission concession items flat/percent), preview, bulk setup, delete, Update Transport Fees (preview first, bulk) | Completed | 242 server tests |
 | M4.3 Fee generation engine: monthly / multi-month bills (preview first, due day per month), exact installments, own transport fee, previous dues once, new-admission concession entries, mid-session policies, generations list + Undo Last Generation, idempotent + race-safe, bills never deleted | Completed | 276 server tests; 12,000 bills in 5.1 s |
 | M4.4 Single-student regeneration (exclude heads, preview, locked months skipped), extra charges (own bill), write-off / % concession as recorded concessions (+ reverse), cancel bill, bill lock (409 BILL_LOCKED), invoices list + student fee ledger with late fee | Completed | 292 server tests |
-| M4.5 Client Fee Setup + Fee Policies | Planned | |
+| M4.5 Client Fee Setup (heads with Optional / Spread / concession flags, class structures with live monthly hint and exact total, edit, bulk setup, delete, Update Transport Fees with preview) + Settings → Fee policies (late fee with mandatory cap, mid-session default + per-head rules) | Completed | 94 client tests |
 | M4.6 Client Fee Generation + student fee ledger | Planned | |
 | M4.7 Phase 4 verification | Planned | |
 

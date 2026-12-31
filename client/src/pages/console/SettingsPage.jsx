@@ -14,6 +14,7 @@ import { Alert, FormField, Spinner } from '@/components/ui/form';
 import { PageHeader } from '@/components/ui/misc';
 import { cn } from '@/lib/utils';
 import { AcademicSetupPanel } from './AcademicSetupPanel';
+import { FeePoliciesPanel } from './fees/FeePoliciesPanel';
 
 const text = (max) => z.string().max(max, `Use at most ${max} characters`);
 
@@ -285,6 +286,7 @@ function BrandingSettings() {
 const TABS = [
   { key: 'branding', label: 'Branding & website' },
   { key: 'academic', label: 'Academic setup' },
+  { key: 'fees', label: 'Fee policies' },
 ];
 
 export function SettingsPage() {
@@ -292,7 +294,7 @@ export function SettingsPage() {
   const tab = TABS.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'branding';
   return (
     <section aria-labelledby="page-title" className="space-y-6">
-      <PageHeader title="Settings" description="School branding, public website and academic setup. Fee policies, grading and integrations arrive with their modules." />
+      <PageHeader title="Settings" description="School branding, public website, academic setup and fee policies. Grading and integrations arrive with their modules." />
       <div role="tablist" aria-label="Settings sections" className="flex gap-1 rounded-lg bg-muted p-1 sm:w-fit">
         {TABS.map((t) => (
           <button
@@ -306,7 +308,7 @@ export function SettingsPage() {
           </button>
         ))}
       </div>
-      {tab === 'branding' ? <BrandingSettings /> : <AcademicSetupPanel />}
+      {tab === 'branding' ? <BrandingSettings /> : tab === 'academic' ? <AcademicSetupPanel /> : <FeePoliciesPanel />}
     </section>
   );
 }
