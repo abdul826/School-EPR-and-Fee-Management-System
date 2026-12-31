@@ -28,14 +28,24 @@ Milestone status values: Planned · In Progress · Implemented · Tested · Comp
 
 ## Phase 2 — Authentication, platform console, public site
 - **Objective:** secure login for all roles; platform onboarding UI; public site + admission form.
-- **Backend:** platform auth, school auth (email/phone), refresh rotation + reuse detection, CSRF, login rate-limit/lockout, RBAC + tenant guard, Office Logins, Give Access (bulk/individual), public school-info + admissions.
+- **Backend:** platform auth, school auth (email/phone), refresh rotation + reuse detection, CSRF, login rate-limit/lockout, RBAC + tenant guard, Office Logins, public school-info + admissions.
 - **Frontend:** login, platform console (schools list/onboard/suspend), public landing (IMG-01/02), admissions queue, change-password.
 - **DB:** `platform_admins`, `platform_sessions`, `refresh_sessions`, `admission_applications`.
 - **Tests:** authn, authz matrix, token-from-school-A on school-B host → 403, platform token on tenant route → 401/403, lockout, CSRF.
 - **Completion:** each role can log in only to its own school; matrix tests green.
+- **Milestones (planned 2026-12-31, branch `phase-2/auth`):**
+  - **M2.1** School auth core (server): JWT access + rotating refresh with reuse detection, cookies, CSRF, login rate limit + lockout, `authenticate`/`requireRole`, forced password change, auth audit.
+  - **M2.2** Platform auth + Platform API: `platform_admins`, `platform_sessions`, CLI bootstrap, `platform.<base>` host, schools list/onboard/status, platform audit list.
+  - **M2.3** Office Logins (server).
+  - **M2.4** Public site + admissions API, branding/public-site settings.
+  - **M2.5** Client auth (login, change password, guards, CSRF/refresh interceptors, logout).
+  - **M2.6** Client public site, Apply form, Admissions, Office Logins, Settings pages.
+  - **M2.7** Client Platform Console.
+  - **M2.8** Phase 2 verification (authz matrix, browser E2E, docs).
+- **Scope change:** *Give Access* (bulk/individual student & teacher logins, FR-005) moved to **Phase 3** — it needs the `students` / `staff` collections created there. Q-03 (forced password change) is already enforced by the M2.1 auth core, so Give Access only has to set `mustChangePassword=true`.
 
 ## Phase 3 — Masters & student lifecycle with academic history
-- **Backend:** academic years, classes, sections, subjects, buses/stoppages, staff/teachers, students + enrollments, filters, import/export (CSV/JSON/PDF), bulk add, roll numbers, promotion/retain/pass-out/undo, mark left/undo/TC, recycle bin, report-to-office, bonafide, ID cards. **`Undo Services`: scope to be confirmed with the business at the start of this phase (Q-02 deferred) — not built on assumptions.**
+- **Backend:** Give Access (bulk shared class password / individual, students & teachers — moved from Phase 2), academic years, classes, sections, subjects, buses/stoppages, staff/teachers, students + enrollments, filters, import/export (CSV/JSON/PDF), bulk add, roll numbers, promotion/retain/pass-out/undo, mark left/undo/TC, recycle bin, report-to-office, bonafide, ID cards. **`Undo Services`: scope to be confirmed with the business at the start of this phase (Q-02 deferred) — not built on assumptions.**
 - **Frontend:** Students page (IMG-04), modals, Teachers/Staff/Subjects/Transport pages.
 - **Tests:** promotion keeps history; undo; recycle-bin conflict; teacher scoping.
 

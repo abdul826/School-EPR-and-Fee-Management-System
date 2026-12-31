@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "tenant:create": "node --env-file-if-exists=.env scripts/create-tenant.js",
-    "tenant:list": "node --env-file-if-exists=.env scripts/list-tenants.js"
+    "tenant:list": "node --env-file-if-exists=.env scripts/list-tenants.js",
+    "tenant:sync-indexes": "node --env-file-if-exists=.env scripts/sync-tenant-indexes.js"
   },
   "engines": {
     "node": ">=20.19"
@@ -22,6 +23,7 @@
     "express": "^5.3.0",
     "helmet": "^9.0.0",
     "ioredis": "^6.2.0",
+    "jsonwebtoken": "^9.0.3",
     "lru-cache": "^11.6.8",
     "mongoose": "^9.14.2",
     "pino": "^10.4.0",

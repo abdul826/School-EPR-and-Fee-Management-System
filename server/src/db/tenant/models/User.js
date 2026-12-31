@@ -18,6 +18,10 @@ export const userSchema = new mongoose.Schema(
     role: { type: String, enum: SCHOOL_ROLES, required: true, index: true },
     mustChangePassword: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
+    // Incremented on password change/reset/deactivation; access tokens carrying an older value are rejected.
+    sessionVersion: { type: Number, default: 0 },
+    passwordChangedAt: Date,
+    createdBy: { type: mongoose.Schema.Types.ObjectId },
     failedLogins: { type: Number, default: 0 },
     lockedUntil: Date,
     lastLoginAt: Date,

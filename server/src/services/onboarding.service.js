@@ -1,9 +1,7 @@
-import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { AppError, Errors } from '../lib/errors.js';
+import { hashPassword, strongPasswordSchema } from '../lib/password.js';
 import { isValidSlug, normalizeSlug, tenantDbNameFor } from '../tenancy/slug.js';
-
-const BCRYPT_COST = 12;
 
 const onboardSchema = z.object({
   slug: z
@@ -21,12 +19,7 @@ const onboardSchema = z.object({
   admin: z.object({
     fullName: z.string().trim().min(2).max(120),
     email: z.email().transform((e) => e.toLowerCase()),
-    password: z
-      .string()
-      .min(10, 'Password must be at least 10 characters')
-      .max(128)
-      .regex(/[A-Za-z]/, 'Password must contain a letter')
-      .regex(/[0-9]/, 'Password must contain a digit'),
+    password: strongPasswordSchema,
   }),
   actor: z.string().trim().min(1).max(120),
 });
@@ -62,7 +55,7 @@ export async function onboardSchool(ctx, input) {
 
   try {
     await ctx.connections.syncIndexes(tenant);
-    const passwordHash = await bcrypt.hash(admin.password, BCRYPT_COST);
+    const passwordHash = await hashPassword(admin.password, ctx.config.auth.bcryptCost);
     const { SchoolSettings, User, AuditLog } = tenant.models;
 
     let adminUser;

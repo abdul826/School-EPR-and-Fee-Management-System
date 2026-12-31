@@ -22,8 +22,8 @@ Original endpoint catalogue in `docs/08_API_DOCUMENTATION.md` remains the functi
 | Tenant context | `GET /tenant/context` → public branding of the resolved school (no secrets) | 1 | Implemented (M1.3) |
 | Platform | `POST /platform/auth/login`, `POST /platform/schools` (onboard), `GET /platform/schools`, `PATCH /platform/schools/:id/status` | 2 | Planned (onboarding available via CLI in M1.4) |
 | Public site | `GET /public/school-info`, `POST /public/admissions` (rate-limited, honeypot) | 2 | Planned |
-| Auth | `POST /auth/login` (email or phone, tenant-scoped), `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password` | 2 | Planned |
-| Office/Access | as in 08 §2; bulk class password sets `mustChangePassword=true` | 2 | Planned |
+| Auth | `GET /auth/csrf`, `POST /auth/login` (email or phone, tenant-scoped), `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password` | 2 | Implemented (M2.1) |
+| Office/Access | Office Logins as in 08 §2 (Phase 2). Give Access (`/access/*`) moved to Phase 3; bulk class password sets `mustChangePassword=true` | 2 / 3 | Planned |
 | Students & enrollments | as in 08 §3 + `GET /students/:id/enrollments` (history) ; promotion creates enrollments | 3 | Planned |
 | Fees | as in 08 §5 + `GET /fees/structures/:id/preview` (exact installment split) | 4 | Planned |
 | Payments (manual) | `POST /payments/collect` (Idempotency-Key), `POST /payments/:id/void`, `POST /payments/:id/cheque/clear`, `POST /payments/:id/cheque/bounce`, `GET /students/:id/credit-ledger` | 5 | Planned |

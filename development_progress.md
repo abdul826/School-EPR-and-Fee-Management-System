@@ -21,9 +21,23 @@ Roadmap: `docs/implementation/07_DEVELOPMENT_ROADMAP.md`. Test evidence: `test_r
 | M1.4 Onboarding service + CLI, school status lifecycle, Redis tenant namespacing, platform audit | Completed | 33/33 tests |
 | M1.5 Client scaffold (React 18 JS, Vite, Tailwind v4, shadcn/ui, Router, RTK, Axios, Staff Console shell, Help drawer, tenant branding/error states) | Completed | 14 client tests + browser verification |
 
-**Phase 1 status: Completed.** Next: Phase 2 — Authentication, platform console, public site (pilot-school-first).
+**Phase 1 status: Completed.**
 
-## Phase 2–9 — Planned
+## Phase 2 — Authentication, platform console, public site — **In Progress** (branch `phase-2/auth`)
+| Milestone | Status | Notes |
+|---|---|---|
+| M2.1 School auth core (JWT + rotating refresh, cookies, CSRF, rate limit, lockout, guards, forced password change, audit) | Completed | 61 server tests; ADR-023/024 |
+| M2.2 Platform auth + Platform API | Planned | |
+| M2.3 Office Logins | Planned | |
+| M2.4 Public site + admissions API, branding settings | Planned | |
+| M2.5 Client auth | Planned | |
+| M2.6 Client public site & console pages | Planned | |
+| M2.7 Client Platform Console | Planned | |
+| M2.8 Phase 2 verification | Planned | |
+
+Scope change: Give Access → Phase 3 (ADR-025).
+
+## Phase 3–9 — Planned
 See roadmap. Phase 10 (AWS deployment) — Deferred.
 
 ## Business decisions — **Recorded 2026-12-31**

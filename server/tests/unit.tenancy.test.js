@@ -8,6 +8,7 @@ import {
 import { platformKey, tenantKey } from '../src/lib/redis.js';
 import { loadConfig } from '../src/config/env.js';
 import { buildOriginChecker } from '../src/app.js';
+import { TEST_SECRETS } from './helpers/secrets.js';
 
 describe('slug & host parsing', () => {
   it('extracts a single-level subdomain of the base domain', () => {
@@ -61,16 +62,16 @@ describe('redis key namespacing', () => {
 
 describe('config', () => {
   it('refuses the tenant header override in production', () => {
-    expect(() => loadConfig({ NODE_ENV: 'production', ALLOW_TENANT_HEADER: 'true' })).toThrow(/ALLOW_TENANT_HEADER/);
+    expect(() => loadConfig({ ...TEST_SECRETS, NODE_ENV: 'production', ALLOW_TENANT_HEADER: 'true' })).toThrow(/ALLOW_TENANT_HEADER/);
   });
 
   it('rejects unsafe DB name settings', () => {
-    expect(() => loadConfig({ PLATFORM_DB_NAME: 'bad name' })).toThrow();
-    expect(() => loadConfig({ TENANT_DB_PREFIX: 'no_trailing' })).toThrow();
+    expect(() => loadConfig({ ...TEST_SECRETS, PLATFORM_DB_NAME: 'bad name' })).toThrow();
+    expect(() => loadConfig({ ...TEST_SECRETS, TENANT_DB_PREFIX: 'no_trailing' })).toThrow();
   });
 
   it('rejects a platform DB name that falls inside the tenant DB prefix', () => {
-    expect(() => loadConfig({ PLATFORM_DB_NAME: 'erp_t_platform', TENANT_DB_PREFIX: 'erp_t_' })).toThrow(/PLATFORM_DB_NAME/);
+    expect(() => loadConfig({ ...TEST_SECRETS, PLATFORM_DB_NAME: 'erp_t_platform', TENANT_DB_PREFIX: 'erp_t_' })).toThrow(/PLATFORM_DB_NAME/);
   });
 });
 

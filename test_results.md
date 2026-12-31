@@ -50,3 +50,28 @@ Production build: ✅ `dist/` 387.6 kB JS (129.8 kB gzip), 22.3 kB CSS.
 - Mobile width: hamburger opens the menu sheet; Help (मदद) drawer shows page-specific help and moves focus to Close.
 - `http://no-such-school.localhost:5173/` → "School not found" screen with request reference.
 - Network: exactly 1 `/api/v1/tenant/context` request per page load.
+
+## 2026-12-31 — Milestone M2.1 (School authentication core)
+
+**Command:** `npm test` (root → server + client). Branch `phase-2/auth`. New dependency: `jsonwebtoken@9.0.3`.
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/unit.auth.test.js` — Indian phone normalisation (E.164), email/phone identifier parsing, secret length/distinctness, production guards (bcrypt cost, Secure cookies) | 6 | ✅ Pass |
+| `server/tests/auth.integration.test.js` — CSRF required on login; email login + cookie attributes (HttpOnly, SameSite=Lax, scoped paths); identical error for wrong password / unknown account + audit; phone login; same email in two schools stays separate; lockout (even with correct password) + unlock; per-identifier and per-IP rate limits with tenant-namespaced Redis keys + `Retry-After`; forced password change gate (Q-03); change-password validation; password change revokes other sessions and stale access tokens; role guard; deactivated user rejected immediately; refresh rotation; parallel-tab grace; refresh reuse → family revoked + audit; logout; refresh tokens stored only as hashes; School A access token on School B host → `403 TENANT_MISMATCH`; School A refresh token on School B → 401; platform-realm / wrong-audience / tampered / `alg:none` tokens → 401 | 22 | ✅ Pass |
+| Existing server suites (config tests updated to supply secrets; bcrypt-cost assertion now follows config) | 33 | ✅ Pass |
+| **Server total** | **61** | **61 passed** |
+| Client suites (unchanged) | 14 | ✅ Pass |
+
+### Mutation check (tests proven to catch regressions)
+Temporarily removed each control and re-ran `auth.integration.test.js` (restored afterwards):
+| Removed control | Result |
+|---|---|
+| `tid` vs host tenant check | 2 tests failed ✅ |
+| Session-family revocation on refresh reuse | 1 test failed ✅ |
+| `mustChangePassword` gate | 1 test failed ✅ |
+| Account lockout check | 1 test failed ✅ |
+
+### Other verification
+- `npm run tenant:sync-indexes -w server` against local Docker MongoDB → `refresh_sessions` created in `erp_t_school_a` / `erp_t_school_b` with indexes `userId_1, tokenHash_1 (unique), familyId_1, expiresAt_1 (TTL)`.
+- Fixed during the milestone: Mongoose 9 deprecation of `findOneAndUpdate({ new })` → `returnDocument`.

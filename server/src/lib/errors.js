@@ -18,4 +18,14 @@ export const Errors = {
   tenantAmbiguous: () =>
     new AppError(400, 'TENANT_AMBIGUOUS', 'Conflicting school context in request'),
   conflict: (message = 'Conflict', details) => new AppError(409, 'CONFLICT', message, details),
+  unauthenticated: (message = 'Authentication required') => new AppError(401, 'UNAUTHENTICATED', message),
+  invalidCredentials: () => new AppError(401, 'INVALID_CREDENTIALS', 'Invalid login details'),
+  forbidden: (message = 'You do not have permission to perform this action') =>
+    new AppError(403, 'FORBIDDEN', message),
+  tenantMismatch: () => new AppError(403, 'TENANT_MISMATCH', 'This session belongs to a different school'),
+  passwordChangeRequired: () =>
+    new AppError(403, 'PASSWORD_CHANGE_REQUIRED', 'You must change your password before continuing'),
+  csrf: () => new AppError(403, 'CSRF_INVALID', 'Security token missing or invalid. Please reload the page.'),
+  rateLimited: (retryAfterSeconds) =>
+    new AppError(429, 'RATE_LIMITED', 'Too many attempts. Please try again later.', { retryAfterSeconds }),
 };
