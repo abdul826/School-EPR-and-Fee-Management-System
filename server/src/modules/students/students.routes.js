@@ -85,7 +85,7 @@ export function certificateRoutes(ctx) {
   router.use(csrfProtection(), authenticate(ctx), requireRole(...students.STAFF_ROLES));
   router.get('/:id', async (req, res) => res.json({ success: true, data: await leaving.getCertificate(req.tenant, req.params.id) }));
   router.post('/:id/cancel', async (req, res) =>
-    res.json({ success: true, data: await leaving.cancelCertificate(req.tenant, req.auth, req.params.id, req.body, requestMeta(req)) })
+    res.json({ success: true, data: await leaving.cancelCertificate(ctx, req.tenant, req.auth, req.params.id, req.body, requestMeta(req)) })
   );
   return router;
 }

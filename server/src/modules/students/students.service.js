@@ -170,12 +170,13 @@ async function admissionPrefix(tenant) {
 }
 
 /** `DPS-2026-0001` (Q-13). Skips numbers already taken by manually entered admission numbers. */
-export async function generateAdmissionNo(tenant, year) {
+export async function generateAdmissionNo(tenant, year, session) {
   const prefix = await admissionPrefix(tenant);
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const seq = await nextSequence(tenant, `admission-no:${year.startYear}`);
     const candidate = `${prefix}-${year.startYear}-${String(seq).padStart(4, '0')}`;
-    if (!(await tenant.models.Student.exists({ admissionNoKey: keyOf(candidate), deletedAt: null }))) return candidate;
+    // Read inside the caller's transaction so numbers inserted earlier in the same import are seen.
+    if (!(await tenant.models.Student.exists({ admissionNoKey: keyOf(candidate), deletedAt: null }).session(session ?? null))) return candidate;
   }
   throw Errors.conflict('Could not generate a free admission number; enter one manually');
 }
@@ -273,7 +274,7 @@ export async function unlinkParent(ctx, tenant, student, session) {
 /** Creates the student and the first enrollment in one transaction. Used by the form, admission conversion and import. */
 export async function createStudentRecord(ctx, tenant, actor, data, { session, year, classSection, applicationId } = {}) {
   const { Student, StudentEnrollment } = tenant.models;
-  const admissionNo = data.admissionNo ?? (await generateAdmissionNo(tenant, year));
+  const admissionNo = data.admissionNo ?? (await generateAdmissionNo(tenant, year, session));
   const [student] = await Student.create(
     [
       {
@@ -330,8 +331,9 @@ export async function createStudent(ctx, tenant, actor, input, meta) {
 
 export async function listStudents(tenant, auth, query) {
   const f = parseWith(listSchema, query);
-  const year = await resolveYear(tenant, f.academicYearId);
   const scope = await teacherSectionIds(tenant, auth);
+  // Teachers see only the current session: their class-teacher role is not tied to past years.
+  const year = await resolveYear(tenant, scope ? undefined : f.academicYearId);
 
   const enrollmentMatch = { academicYearId: year._id };
   if (f.classId) enrollmentMatch.classId = oid(f.classId);
@@ -510,7 +512,7 @@ export async function updateEnrollment(ctx, tenant, actor, id, input, meta) {
   return getStudent(tenant, { role: actor.role, user: {} }, student._id);
 }
 
-/** "Update roll numbers": 1..n for the active students of a section, by name or admission number. */
+/** "Update roll numbers": numbers the active students of a section by name or admission number; numbers held by closed enrollments (left etc.) stay as history and are skipped. */
 export async function assignRollNumbers(ctx, tenant, actor, input, meta) {
   const data = parseWith(rollNumbersSchema, input);
   const year = await resolveYear(tenant, data.academicYearId);
@@ -528,10 +530,17 @@ export async function assignRollNumbers(ctx, tenant, actor, input, meta) {
   const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
   rows.sort((a, b) => (data.orderBy === 'NAME' ? collator.compare(`${a.first} ${a.last}`, `${b.first} ${b.last}`) : collator.compare(a.adm, b.adm)) || collator.compare(String(a._id), String(b._id)));
 
+  // Closed enrollments (left / promoted / passed out) keep their roll number as history; new numbers skip them.
+  const kept = new Set(
+    await StudentEnrollment.distinct('rollNo', { academicYearId: year._id, sectionId: section._id, status: { $ne: 'ENROLLED' }, rollNo: { $type: 'number' } })
+  );
+  const numbers = [];
+  for (let n = 1; numbers.length < rows.length; n += 1) if (!kept.has(n)) numbers.push(n);
+
   await withTransaction(ctx, async (session) => {
-    await StudentEnrollment.updateMany({ academicYearId: year._id, sectionId: section._id }, { $set: { rollNo: null } }, { session });
+    await StudentEnrollment.updateMany({ academicYearId: year._id, sectionId: section._id, status: 'ENROLLED' }, { $set: { rollNo: null } }, { session });
     if (rows.length) {
-      await StudentEnrollment.bulkWrite(rows.map((r, i) => ({ updateOne: { filter: { _id: r._id }, update: { $set: { rollNo: i + 1 } } } })), { session });
+      await StudentEnrollment.bulkWrite(rows.map((r, i) => ({ updateOne: { filter: { _id: r._id }, update: { $set: { rollNo: numbers[i] } } } })), { session });
     }
   });
   await audit(tenant, actor, meta, 'ROLL_NUMBERS_ASSIGNED', undefined, { academicYear: year.name, sectionId: String(section._id), orderBy: data.orderBy, count: rows.length });

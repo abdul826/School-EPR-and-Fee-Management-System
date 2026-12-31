@@ -87,6 +87,14 @@ describe('import', () => {
     const content = CSV_HEADER + Array.from({ length: 1001 }, (_, i) => `,S${i},,M,,,Class 1,A,,G,98100${String(i).padStart(5, '0')},`).join('\n');
     expect((await A.admin.post('/api/v1/students/import', { format: 'csv', content })).status).toBe(400);
   });
+
+  it('skips an admission number given earlier in the same file when generating one', async () => {
+    const content = `${CSV_HEADER}ADM-2026-0001,Explicit,,M,,,Class 1,A,,G,9810000101,\n,Generated,,F,,,Class 1,A,,G,9810000102,\n`;
+    const res = await B.admin.post('/api/v1/students/import', { format: 'csv', content, dryRun: false });
+    expect(res.body.data).toMatchObject({ imported: 2, admissionNos: ['ADM-2026-0001', 'ADM-2026-0002'] });
+    await B.tenant.models.StudentEnrollment.deleteMany({});
+    await B.tenant.models.Student.deleteMany({});
+  });
 });
 
 describe('bulk add', () => {

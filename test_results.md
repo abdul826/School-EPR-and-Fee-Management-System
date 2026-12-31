@@ -274,3 +274,13 @@ Mutation check: disabling the dependent-records check → the blocking test fail
 |---|---|---|
 | `client/src/idcards.test.jsx` — back-side mirroring per row (odd row padded); ID cards dialog opens the print preview with class + Front + Back; student cards (class–section, session, initials, address on back, `status=ACTIVE&limit=500`); truncation warning for > 500 students; teacher cards front only | 5 | ✅ |
 | **Totals** | **194 server + 81 client** | **all passed** (lint + production build clean) |
+
+## 2026-12-31 — Milestone M3.11 (Phase 3 verification)
+
+| Check | Tests | Result |
+|---|---|---|
+| `server/tests/authz-matrix.integration.test.js` — Phase 3 matrix: 22 endpoints (masters, staff, transport, students, import/export, enrollment, leave, delete, report/resolve, give access, promotions/undo, certificates, recycle bin) × 9 callers (anonymous, pending password, super admin, admin, teacher, parent, student, other school's cookies, platform token) | +22 (33 total) | ✅ |
+| Code-review fixes — `leaving`: corrected TC after cancelling + two concurrent TC requests → exactly one 201 / one 409; `students`: renumbering keeps a left student's roll number and skips it; teacher asking for another session still gets the current one; `studentTransfer`: generated admission number skips one given earlier in the same file | +4 | ✅ |
+| Mutation checks — removing the TC slot claim → TC test failed; reading admission numbers outside the transaction → import test failed (both restored) | — | ✅ |
+| Browser E2E on demo-school (`npm run tenant:sync-indexes -w server` first): CSV import of 5 students (`DPS-2026-0001…0005`), Students toolbar incl. ID cards, ID cards print preview (front + mirrored back with real branding), delete from drawer with reason → drawer closes → Recycle Bin → Restore | — | ✅ |
+| **Totals** | **220 server + 81 client** | **all passed** (lint clean) |

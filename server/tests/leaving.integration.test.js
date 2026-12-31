@@ -73,6 +73,15 @@ describe('mark left & TC', () => {
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ certNo: 'TC/2026-27/0002', snapshot: { leavingReason: 'Transferred', conduct: 'Very good' } });
   });
+
+  it('allows a corrected TC after cancelling, and never two valid TCs at once', async () => {
+    const [first] = (await A.admin.get(`/api/v1/students/${student.id}/certificates`)).body.data;
+    expect((await A.admin.post(`/api/v1/certificates/${first.id}/cancel`, { reason: 'Typo in conduct' })).status).toBe(200);
+    expect((await A.admin.get(`/api/v1/students/${student.id}`)).body.data.leftInfo.tcCertificateId).toBeNull();
+    const results = await Promise.all([A.admin.post(`/api/v1/students/${student.id}/tc`, {}), A.admin.post(`/api/v1/students/${student.id}/tc`, {})]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await A.tenant.models.Certificate.countDocuments({ studentId: student.id, type: 'TC', status: 'VALID' })).toBe(1);
+  });
 });
 
 describe('bonafide certificates', () => {

@@ -128,6 +128,13 @@ describe('teacher scope', () => {
     expect((await A.teacher.post('/api/v1/students', studentInput(A.classes))).status).toBe(403);
     expect((await A.teacher.patch(`/api/v1/students/${zara.id}`, { firstName: 'X' })).status).toBe(403);
   });
+
+  it('keeps teachers in the current session even if another session is asked for', async () => {
+    const other = (await A.superAdmin.post('/api/v1/academic-years', { startYear: 2025 })).body.data;
+    const res = await A.teacher.get(`/api/v1/students?academicYearId=${other.id}&status=ALL`);
+    expect(res.body.meta.academicYear.name).toBe('2026-27');
+    expect(res.body.data.every((s) => s.enrollment.sectionName === 'A')).toBe(true);
+  });
 });
 
 describe('editing', () => {
@@ -163,6 +170,18 @@ describe('editing', () => {
     expect(list.map((s) => s.enrollment.rollNo)).toEqual(list.map((_, i) => i + 1));
     const names = list.map((s) => `${s.firstName} ${s.lastName ?? ''}`.trim().toLowerCase());
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en')));
+  });
+
+  it('keeps the roll number of a student who left and skips it when renumbering', async () => {
+    const list = (await A.admin.get(`/api/v1/students?sectionId=${A.classes['Class 1'].A}&limit=100`)).body.data;
+    const leaver = list[1];
+    await A.admin.post(`/api/v1/students/${leaver.id}/leave`, { reason: 'Moved away' });
+    const res = await A.admin.post('/api/v1/students/roll-numbers', { sectionId: A.classes['Class 1'].A, orderBy: 'NAME' });
+    expect(res.status).toBe(200);
+    expect((await A.admin.get(`/api/v1/students/${leaver.id}`)).body.data.enrollment.rollNo).toBe(2);
+    const after = (await A.admin.get(`/api/v1/students?sectionId=${A.classes['Class 1'].A}&limit=100`)).body.data.map((s) => s.enrollment.rollNo);
+    expect(after).toEqual([1, ...after.slice(1).map((_, i) => i + 3)]);
+    await A.admin.post(`/api/v1/students/${leaver.id}/undo-leave`, { reason: 'Came back' });
   });
 
   it('returns the academic history', async () => {

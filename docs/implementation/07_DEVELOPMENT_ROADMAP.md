@@ -49,6 +49,7 @@ Milestone status values: Planned · In Progress · Implemented · Tested · Comp
 - **Frontend:** Students page (IMG-04), modals, Teachers/Staff/Subjects/Transport pages.
 - **Milestones (planned 2026-12-31, branch `phase-3/students`):** M3.1 academic masters (years, classes, sections, subjects, final class) · M3.2 teachers & staff + teacher access · M3.3 transport masters · M3.4 students + enrollments, filters, roll numbers, admission → student · M3.5 import/export/bulk add · M3.6 Give Access (students/parents) · M3.7 promotion/retain/pass-out/Undo Services · M3.8 mark left/undo/TC/bonafide · M3.9 recycle bin + report to office · M3.10 ID cards · M3.11 verification.
 - **Tests:** promotion keeps history; undo; recycle-bin conflict; teacher scoping.
+- **Status: Completed 2026-12-31** (M3.1–M3.11; 220 server + 81 client tests; see `development_progress.md`).
 
 ## Phase 4 — Fee engine (financial core, before payments)
 - **Backend:** fee heads, structures (exact spread), bulk setup, transport bulk update, monthly/multi-month generation (bulkWrite chunks, batch undo), single-student regeneration, extra charges, concessions/write-off, **configurable new-admission concessions (Q-07)**, **configurable late-fee policy (enable, per-day amount, grace days, cap — Q-08)**, **configurable mid-session admission policy (FULL_ANNUAL / REMAINING_MONTHS / PRORATED — Q-09)**, bill lock service.

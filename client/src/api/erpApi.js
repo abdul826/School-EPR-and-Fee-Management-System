@@ -280,7 +280,7 @@ export const erpApi = createApi({
     cancelCertificate: build.mutation({
       query: ({ id, reason }) => ({ url: `/certificates/${id}/cancel`, method: 'post', data: { reason } }),
       transformResponse: unwrap,
-      invalidatesTags: ['Certificates'],
+      invalidatesTags: ['Certificates', 'Students'],
     }),
     deleteStudent: build.mutation({
       query: ({ id, reason }) => ({ url: `/students/${id}`, method: 'delete', data: { reason } }),

@@ -6,7 +6,7 @@ import { createTestContext, schoolInput } from './helpers/testContext.js';
 import { BrowserClient, createSchoolUser } from './helpers/http.js';
 
 /**
- * Phase 2 authorization matrix: every protected endpoint × every caller type.
+ * Authorization matrix (Phase 2 + Phase 3): every protected endpoint × every caller type.
  * Expected values come from docs/implementation/05_ROLES_AND_PERMISSIONS.md.
  */
 const HOST_A = 'school-a.localhost';
@@ -76,6 +76,7 @@ beforeAll(async () => {
     publicSite: settings.body.data.publicSite,
   });
   expect(saved.status).toBe(200);
+  expect((await callers.SCHOOL_SUPER_ADMIN.post('/api/v1/academic-years', { startYear: 2026 })).status).toBe(201);
   const submitted = await new BrowserClient(app, HOST_A).post('/api/v1/public/admissions', { studentName: 'Matrix Kid', classApplied: 'Class 1', parentName: 'Parent', phone: '9811100000' });
   expect(submitted.status).toBe(201);
   applicationId = String((await tenantA.models.AdmissionApplication.findOne().lean())._id);
@@ -100,6 +101,48 @@ const matrix = [
   ['PUT /settings/branding (invalid body)', (c) => c.put('/api/v1/settings/branding', {}), { ANONYMOUS: 401, PENDING_PASSWORD: 403, SCHOOL_SUPER_ADMIN: 400, SCHOOL_ADMIN: 403, TEACHER: 403, PARENT: 403, STUDENT: 403, OTHER_SCHOOL: 403, PLATFORM_TOKEN: 401 }],
   ['GET /public/school-info', (c) => c.get('/api/v1/public/school-info'), Object.fromEntries(ALL.map((r) => [r, 200]))],
 ];
+
+const NO_ID = '0123456789abcdef01234567';
+const STAFF = ['SCHOOL_SUPER_ADMIN', 'SCHOOL_ADMIN'];
+/** Unauthenticated → 401, password change pending / foreign school / wrong role → 403, allowed roles → `status`. */
+const only = (allowed, status) =>
+  Object.fromEntries(ALL.map((r) => [r, r === 'ANONYMOUS' || r === 'PLATFORM_TOKEN' ? 401 : allowed.includes(r) ? (typeof status === 'object' ? status[r] : status) : 403]));
+
+/** Phase 3 (students & masters), roles per 05_ROLES_AND_PERMISSIONS.md. Teachers only read/report students of their own sections. */
+const phase3 = [
+  ['GET /academic-years', (c) => c.get('/api/v1/academic-years'), only(STAFF, 200)],
+  ['POST /classes (invalid body)', (c) => c.post('/api/v1/classes', {}), only(STAFF, 400)],
+  ['PUT /settings/academic (invalid body)', (c) => c.put('/api/v1/settings/academic', { finalClassId: 'x' }), only(['SCHOOL_SUPER_ADMIN'], 400)],
+  ['GET /staff', (c) => c.get('/api/v1/staff'), only(STAFF, 200)],
+  ['POST /staff/:id/access', (c) => c.post(`/api/v1/staff/${NO_ID}/access`, {}), only(STAFF, 404)],
+  ['GET /transport/buses', (c) => c.get('/api/v1/transport/buses'), only(STAFF, 200)],
+  ['GET /students', (c) => c.get('/api/v1/students'), only([...STAFF, 'TEACHER'], 200)],
+  ['GET /students/:id', (c) => c.get(`/api/v1/students/${NO_ID}`), only([...STAFF, 'TEACHER'], 404)],
+  ['POST /students (invalid body)', (c) => c.post('/api/v1/students', {}), only(STAFF, 400)],
+  ['GET /students/export', (c) => c.get('/api/v1/students/export?format=json'), only(STAFF, 200)],
+  ['POST /students/import (invalid body)', (c) => c.post('/api/v1/students/import', {}), only(STAFF, 400)],
+  ['PATCH /students/:id/enrollment', (c) => c.patch(`/api/v1/students/${NO_ID}/enrollment`, {}), only(STAFF, 404)],
+  ['POST /students/:id/leave', (c) => c.post(`/api/v1/students/${NO_ID}/leave`, {}), only(STAFF, 400)],
+  ['DELETE /students/:id', (c) => c.delete(`/api/v1/students/${NO_ID}`, {}), only(STAFF, 400)],
+  ['POST /students/:id/report', (c) => c.post(`/api/v1/students/${NO_ID}/report`, {}), only([...STAFF, 'TEACHER'], 400)],
+  ['POST /students/:id/report/resolve', (c) => c.post(`/api/v1/students/${NO_ID}/report/resolve`, {}), only(STAFF, 400)],
+  ['POST /access/students/bulk (invalid body)', (c) => c.post('/api/v1/access/students/bulk', {}), only(STAFF, 400)],
+  ['GET /promotions', (c) => c.get('/api/v1/promotions'), only(STAFF, 200)],
+  ['POST /promotions/:id/undo', (c) => c.post(`/api/v1/promotions/${NO_ID}/undo`, {}), only(STAFF, 400)],
+  ['GET /certificates/:id', (c) => c.get(`/api/v1/certificates/${NO_ID}`), only(STAFF, 404)],
+  ['GET /recycle-bin/students', (c) => c.get('/api/v1/recycle-bin/students'), only(['SCHOOL_SUPER_ADMIN'], 200)],
+  ['POST /recycle-bin/students/:id/restore', (c) => c.post(`/api/v1/recycle-bin/students/${NO_ID}/restore`, {}), only(['SCHOOL_SUPER_ADMIN'], 404)],
+];
+
+describe('Phase 3 authorization matrix (School A host)', () => {
+  for (const [label, call, expected] of phase3) {
+    it(label, async () => {
+      const actual = {};
+      for (const caller of ALL) actual[caller] = (await call(callers[caller])).status;
+      expect(actual).toEqual(expected);
+    });
+  }
+});
 
 describe('Phase 2 authorization matrix (School A host)', () => {
   for (const [label, call, expected] of matrix) {

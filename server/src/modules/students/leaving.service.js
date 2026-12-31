@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import mongoose from 'mongoose';
 import { Errors } from '../../lib/errors.js';
 import { auditTenant } from '../../lib/audit.js';
 import { OBJECT_ID_PATTERN, parseWith } from '../../lib/validate.js';
@@ -158,6 +159,13 @@ export async function issueTc(ctx, tenant, actor, id, input, meta) {
   }
   const enrollment = await currentEnrollment(tenant, student);
   const cert = await withTransaction(ctx, async (session) => {
+    // Claim the TC slot first so two concurrent requests cannot both issue a valid TC.
+    const claimed = await tenant.models.Student.updateOne(
+      { _id: student._id, status: 'LEFT', 'leftInfo.tcCertificateId': student.leftInfo?.tcCertificateId ?? null },
+      { $set: { 'leftInfo.tcCertificateId': new mongoose.Types.ObjectId() } },
+      { session }
+    );
+    if (claimed.modifiedCount !== 1) throw Errors.conflict('A valid TC already exists. Cancel it first to issue a new one.');
     const tc = await issue(tenant, actor, 'TC', student, enrollment, { leftDate: student.leftInfo.leftDate, leavingReason: student.leftInfo.reason, conduct: data.conduct ?? null, remarks: data.remarks ?? null }, session);
     await tenant.models.Student.updateOne({ _id: student._id }, { $set: { 'leftInfo.tcCertificateId': tc._id } }, { session });
     return tc;
@@ -189,11 +197,22 @@ export async function getCertificate(tenant, id) {
   return certificateView(cert);
 }
 
-export async function cancelCertificate(tenant, actor, id, input, meta) {
+export async function cancelCertificate(ctx, tenant, actor, id, input, meta) {
   const { reason } = parseWith(cancelSchema, input);
   const cert = await getCertificate(tenant, id);
   if (cert.status !== 'VALID') throw Errors.conflict('This certificate is already cancelled');
-  await tenant.models.Certificate.updateOne({ _id: cert.id, status: 'VALID' }, { $set: { status: 'CANCELLED', cancelledAt: new Date(), cancelledBy: actor.userId, cancelReason: reason } });
+  await withTransaction(ctx, async (session) => {
+    const done = await tenant.models.Certificate.updateOne(
+      { _id: cert.id, status: 'VALID' },
+      { $set: { status: 'CANCELLED', cancelledAt: new Date(), cancelledBy: actor.userId, cancelReason: reason } },
+      { session }
+    );
+    if (done.modifiedCount !== 1) throw Errors.conflict('This certificate is already cancelled');
+    // Free the TC slot so a corrected TC can be issued.
+    if (cert.type === 'TC') {
+      await tenant.models.Student.updateOne({ _id: cert.studentId, 'leftInfo.tcCertificateId': new mongoose.Types.ObjectId(cert.id) }, { $set: { 'leftInfo.tcCertificateId': null } }, { session });
+    }
+  });
   await audit(tenant, actor, meta, 'CERTIFICATE_CANCELLED', 'Certificate', cert.id, { certNo: cert.certNo }, reason);
   return { ...cert, status: 'CANCELLED', cancelReason: reason };
 }
