@@ -36,14 +36,14 @@
 
 ## 3. Deferred
 
-AWS deployment, live Razorpay (production partner onboarding), live WhatsApp, Google Drive sync, biometric integration, SaaS subscription billing, custom domains, `Undo Services` (scope unverified — Q-02).
+AWS deployment, live Razorpay (production partner onboarding), live WhatsApp, Google Drive sync, biometric integration, SaaS subscription billing, custom domains.
 
 ## 4. Business decisions applied (2026-12-31)
 
 | Q | Requirement impact |
 |---|---|
 | Q-01 | FR-002: `Register` → Apply for Admission. |
-| Q-02 | FR-009: `Undo Services` removed from scope until verified in Student Management phase. |
+| Q-02 | FR-009: `Undo Services` = undo a Promote Class batch (newest first, blocked if new-year records depend on it, reason + audit). |
 | Q-03 | FR-005 / FR-003: forced password change on first login for all provisioned accounts. |
 | Q-04 | FR-042: full replace restore = School Super Admin request + Platform Admin approval. |
 | Q-05 | FR-022 / FR-050: cheques allocate only after clearance. |

@@ -8,6 +8,12 @@ import { resolveTenant } from './middleware/tenantResolver.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { tenantRoutes } from './modules/tenant/tenant.routes.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { platformRoutes } from './modules/platform/platform.routes.js';
+import { officeLoginRoutes } from './modules/officeLogins/officeLogins.routes.js';
+import { publicRoutes } from './modules/public/public.routes.js';
+import { admissionRoutes } from './modules/admissions/admissions.routes.js';
+import { settingsRoutes } from './modules/settings/settings.routes.js';
 
 /** Allows configured origins plus `<base>` / `<slug>.<base>` (https only in production). */
 export function buildOriginChecker({ origins, baseDomain, isProduction }) {
@@ -63,6 +69,7 @@ export function createApp(ctx) {
 
   const api = express.Router();
   api.use('/health', healthRoutes({ platformConnection: ctx.platformConnection, redis: ctx.redis }));
+  api.use('/platform', platformRoutes(ctx));
 
   const tenantScoped = express.Router();
   tenantScoped.use(
@@ -74,6 +81,11 @@ export function createApp(ctx) {
     })
   );
   tenantScoped.use('/tenant', tenantRoutes());
+  tenantScoped.use('/auth', authRoutes(ctx));
+  tenantScoped.use('/office-logins', officeLoginRoutes(ctx));
+  tenantScoped.use('/public', publicRoutes(ctx));
+  tenantScoped.use('/admissions', admissionRoutes(ctx));
+  tenantScoped.use('/settings', settingsRoutes(ctx));
   api.use(tenantScoped);
 
   app.use('/api/v1', api);

@@ -32,6 +32,8 @@ export function errorHandler({ logger, isProduction }) {
     if (status >= 500) log.error({ err, requestId: req.id }, 'unhandled error');
     else log.warn({ code, status, requestId: req.id }, message);
 
+    if (status === 429 && details?.retryAfterSeconds) res.set('Retry-After', String(details.retryAfterSeconds));
+
     res.status(status).json({
       success: false,
       error: {

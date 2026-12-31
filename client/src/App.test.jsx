@@ -6,12 +6,13 @@ import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router';
 import { createStore } from '@/store';
 import { AppRoutes } from '@/App';
+import { emptyAdmissions } from '@/test/apiMock';
 import { api } from '@/api/client';
 import { staffNavigation } from '@/config/navigation';
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal();
-  return { ...actual, api: { get: vi.fn() } };
+  return { ...actual, api: { get: vi.fn(), post: vi.fn(), request: vi.fn() }, ensureCsrf: vi.fn() };
 });
 
 const branding = {
@@ -24,6 +25,17 @@ const branding = {
   highlights: [],
   leadership: [],
 };
+
+const superAdmin = { id: 'u1', fullName: 'Super Admin', email: 'owner@a.test', phone: null, role: 'SCHOOL_SUPER_ADMIN', mustChangePassword: false };
+
+/** Routes mocked GET calls: tenant context + current session. */
+function mockServer({ tenantBranding = branding, user = superAdmin } = {}) {
+  api.get.mockImplementation(async (url) => {
+    if (url === '/tenant/context') return { data: { success: true, data: { slug: 'school-a', branding: tenantBranding } } };
+    if (url === '/auth/me') return { data: { success: true, data: { user, tenant: { slug: 'school-a' } } } };
+    throw new Error(`Unexpected GET ${url}`);
+  });
+}
 
 function renderApp(path = '/console/dashboard') {
   return render(
@@ -41,12 +53,19 @@ function apiError(status, code) {
 
 beforeEach(() => {
   api.get.mockReset();
+  api.post.mockReset();
+  api.request.mockReset();
+  // Dashboard / Admissions pages load admission counts through RTK Query.
+  api.request.mockImplementation(async ({ url }) => {
+    if (url === '/admissions') return { data: emptyAdmissions() };
+    throw new Error(`Unexpected request ${url}`);
+  });
   document.documentElement.style.removeProperty('--primary');
 });
 
 describe('Staff Console shell', () => {
   it('loads the school branding from the tenant context endpoint', async () => {
-    api.get.mockResolvedValue({ data: { success: true, data: { slug: 'school-a', branding } } });
+    mockServer();
     renderApp();
 
     const nav = await screen.findByRole('navigation', { name: 'Main menu' });
@@ -56,12 +75,13 @@ describe('Staff Console shell', () => {
     expect(document.documentElement.style.getPropertyValue('--primary')).toBe('#0F766E');
 
     const labels = within(nav).getAllByRole('link').map((a) => a.textContent);
+    // The School Super Admin sees the full verified menu.
     expect(labels).toEqual(staffNavigation.map((i) => i.label));
     expect(labels.slice(0, 4)).toEqual(['Dashboard', 'Students', 'Collect Fee', 'Fee Setup']);
   });
 
   it('marks the current page active and shows an honest placeholder', async () => {
-    api.get.mockResolvedValue({ data: { success: true, data: { slug: 'school-a', branding } } });
+    mockServer();
     renderApp('/console/fee-setup');
 
     expect(await screen.findByRole('heading', { name: 'Fee Setup', level: 1 })).toBeInTheDocument();
@@ -71,7 +91,7 @@ describe('Staff Console shell', () => {
   });
 
   it('opens a contextual Help drawer for the current page without React ref warnings', async () => {
-    api.get.mockResolvedValue({ data: { success: true, data: { slug: 'school-a', branding } } });
+    mockServer();
     const consoleError = vi.spyOn(console, 'error');
     const user = userEvent.setup();
     renderApp('/console/collect-fee');
@@ -85,14 +105,14 @@ describe('Staff Console shell', () => {
     consoleError.mockRestore();
   });
 
-  it('redirects the root to the dashboard', async () => {
-    api.get.mockResolvedValue({ data: { success: true, data: { slug: 'school-a', branding } } });
-    renderApp('/');
+  it('sends a signed-in staff member from /home to their dashboard', async () => {
+    mockServer();
+    renderApp('/home');
     expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeInTheDocument();
   });
 
-  it('requests the school context only once under StrictMode', async () => {
-    api.get.mockResolvedValue({ data: { success: true, data: { slug: 'school-a', branding } } });
+  it('requests the school context and the session only once under StrictMode', async () => {
+    mockServer();
     render(
       <StrictMode>
         <Provider store={createStore()}>
@@ -103,11 +123,13 @@ describe('Staff Console shell', () => {
       </StrictMode>
     );
     await screen.findByRole('navigation', { name: 'Main menu' });
-    expect(api.get).toHaveBeenCalledTimes(1);
+    const urls = api.get.mock.calls.map(([url]) => url);
+    expect(urls.filter((u) => u === '/tenant/context')).toHaveLength(1);
+    expect(urls.filter((u) => u === '/auth/me')).toHaveLength(1);
   });
 
   it('ignores an invalid primary colour from the server', async () => {
-    api.get.mockResolvedValue({ data: { success: true, data: { slug: 'school-a', branding: { ...branding, primaryColor: 'red;}' } } } });
+    mockServer({ tenantBranding: { ...branding, primaryColor: 'red;}' } });
     renderApp();
     await screen.findByRole('navigation', { name: 'Main menu' });
     expect(document.documentElement.style.getPropertyValue('--primary')).toBe('');
@@ -128,13 +150,13 @@ describe('tenant error states', () => {
   });
 
   it('offers retry on network failure and recovers', async () => {
+    mockServer();
     api.get.mockRejectedValueOnce(new Error('Network Error'));
-    api.get.mockResolvedValueOnce({ data: { success: true, data: { slug: 'school-a', branding } } });
     const user = userEvent.setup();
     renderApp();
 
     await user.click(await screen.findByRole('button', { name: /try again/i }));
     expect(await screen.findByRole('navigation', { name: 'Main menu' })).toBeInTheDocument();
-    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(api.get.mock.calls.filter(([url]) => url === '/tenant/context')).toHaveLength(2);
   });
 });

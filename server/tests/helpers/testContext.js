@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { loadConfig } from '../../src/config/env.js';
 import { createContext } from '../../src/context.js';
 import { createLogger } from '../../src/lib/logger.js';
+import { TEST_SECRETS } from './secrets.js';
 
 /** Creates an isolated context: unique platform DB, tenant DB prefix and Redis prefix per test file. */
 export async function createTestContext(overrides = {}) {
@@ -16,6 +17,11 @@ export async function createTestContext(overrides = {}) {
     REDIS_KEY_PREFIX: `tst${run}`,
     APP_BASE_DOMAIN: 'localhost',
     ALLOW_TENANT_HEADER: 'false',
+    // Lower cost keeps the suite fast; production enforces >= 12 in loadConfig.
+    BCRYPT_COST: '10',
+    // Many logins share one test IP; the per-IP limit itself is tested with a lower override.
+    LOGIN_RATE_LIMIT_PER_IP: '500',
+    ...TEST_SECRETS,
     ...overrides,
   });
   const ctx = await createContext(config, { logger: createLogger({ level: 'silent' }) });
@@ -50,6 +56,10 @@ function configToEnv(config) {
     REDIS_KEY_PREFIX: config.redis.keyPrefix,
     APP_BASE_DOMAIN: config.tenancy.baseDomain,
     ALLOW_TENANT_HEADER: String(config.tenancy.allowTenantHeader),
+    BCRYPT_COST: String(config.auth.bcryptCost),
+    LOGIN_RATE_LIMIT_PER_IP: String(config.auth.rateLimit.perIp),
+    JWT_SCHOOL_SECRET: config.auth.schoolSecret,
+    JWT_PLATFORM_SECRET: config.auth.platformSecret,
   };
 }
 

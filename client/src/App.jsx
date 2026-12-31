@@ -1,24 +1,101 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { TenantGate } from '@/components/TenantGate';
-import { StaffConsoleLayout } from '@/layouts/StaffConsoleLayout';
+import { RequireAuth, RoleHomeRedirect, SessionWatcher } from '@/components/auth/RequireAuth';
+import { Spinner } from '@/components/ui/form';
 import { ModulePlaceholderPage } from '@/pages/ModulePlaceholderPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { staffNavigation } from '@/config/navigation';
+import { STAFF_ROLES } from '@/lib/roles';
+
+const named = (loader, name) => lazy(() => loader().then((m) => ({ default: m[name] })));
+
+const StaffConsoleLayout = named(() => import('@/layouts/StaffConsoleLayout'), 'StaffConsoleLayout');
+const LoginPage = named(() => import('@/pages/auth/LoginPage'), 'LoginPage');
+const ChangePasswordPage = named(() => import('@/pages/auth/ChangePasswordPage'), 'ChangePasswordPage');
+const PortalPlaceholderPage = named(() => import('@/pages/portal/PortalPlaceholderPage'), 'PortalPlaceholderPage');
+const PublicHomePage = named(() => import('@/pages/public/PublicHomePage'), 'PublicHomePage');
+const ApplyPage = named(() => import('@/pages/public/ApplyPage'), 'ApplyPage');
+const DashboardPage = named(() => import('@/pages/console/DashboardPage'), 'DashboardPage');
+const AdmissionsPage = named(() => import('@/pages/console/AdmissionsPage'), 'AdmissionsPage');
+const OfficeLoginsPage = named(() => import('@/pages/console/OfficeLoginsPage'), 'OfficeLoginsPage');
+const SettingsPage = named(() => import('@/pages/console/SettingsPage'), 'SettingsPage');
+
+/** Console pages that are implemented; every other menu item shows the honest placeholder. */
+const consolePages = {
+  dashboard: DashboardPage,
+  admissions: AdmissionsPage,
+  'office-logins': OfficeLoginsPage,
+  settings: SettingsPage,
+};
+
+function consolePage(item) {
+  const Page = consolePages[item.key];
+  const page = Page ? <Page /> : <ModulePlaceholderPage />;
+  return item.roles ? <RequireAuth roles={item.roles}>{page}</RequireAuth> : page;
+}
+
+const loading = <Spinner className="min-h-[40vh]" />;
 
 export function AppRoutes() {
   return (
     <TenantGate>
-      <Routes>
-        {/* The public school website will own "/" in Phase 2. */}
-        <Route path="/" element={<Navigate to="/console/dashboard" replace />} />
-        <Route path="/console" element={<StaffConsoleLayout />}>
-          <Route index element={<Navigate to="dashboard" replace />} />
-          {staffNavigation.map((item) => (
-            <Route key={item.key} path={item.path} element={<ModulePlaceholderPage />} />
-          ))}
-        </Route>
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <SessionWatcher />
+      <Suspense fallback={loading}>
+        <Routes>
+          <Route path="/" element={<PublicHomePage />} />
+          <Route path="/apply" element={<ApplyPage />} />
+          {/* Decision Q-01: the public "Register" button leads to Apply for Admission. */}
+          <Route path="/register" element={<Navigate to="/apply" replace />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/home"
+            element={
+              <RequireAuth>
+                <RoleHomeRedirect />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/change-password"
+            element={
+              <RequireAuth allowPendingPasswordChange>
+                <ChangePasswordPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/console"
+            element={
+              <RequireAuth roles={STAFF_ROLES}>
+                <StaffConsoleLayout />
+              </RequireAuth>
+            }
+          >
+            <Route index element={<Navigate to="dashboard" replace />} />
+            {staffNavigation.map((item) => (
+              <Route key={item.key} path={item.path} element={<Suspense fallback={loading}>{consolePage(item)}</Suspense>} />
+            ))}
+          </Route>
+          <Route
+            path="/teacher"
+            element={
+              <RequireAuth roles={['TEACHER']}>
+                <PortalPlaceholderPage kind="teacher" />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/portal"
+            element={
+              <RequireAuth roles={['PARENT', 'STUDENT']}>
+                <PortalPlaceholderPage kind="parent" />
+              </RequireAuth>
+            }
+          />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
     </TenantGate>
   );
 }

@@ -34,6 +34,9 @@ import {
  * recording, so their order is our choice, not verified.
  * `phase` = roadmap phase that delivers the page.
  */
+// Roles matrix (docs/implementation/05): these pages are School Super Admin only.
+const SUPER_ONLY = Object.freeze(['SCHOOL_SUPER_ADMIN']);
+
 export const staffNavigation = [
   { key: 'dashboard', label: 'Dashboard', path: 'dashboard', icon: LayoutGrid, phase: 2, help: 'Overview of students, teachers, fee collection and quick actions.' },
   { key: 'students', label: 'Students', path: 'students', icon: GraduationCap, phase: 3, help: 'Add, import, export, promote and manage student records and academic history.' },
@@ -53,16 +56,21 @@ export const staffNavigation = [
   { key: 'analytics', label: 'Analytics', path: 'analytics', icon: ChartPie, phase: 8, help: 'Collection, students, services and concession analytics.' },
   { key: 'advanced-analytics', label: 'Advanced Analytics', path: 'advanced-analytics', icon: ChartLine, phase: 8, help: 'Detailed profit & loss: inflow, outflow and month-by-month breakdown.' },
   { key: 'whatsapp', label: 'WhatsApp', path: 'whatsapp', icon: MessageCircle, phase: 8, help: 'WhatsApp receipts and reminders (sandbox/test mode).' },
-  { key: 'audit-log', label: 'Audit Log', path: 'audit-log', icon: History, phase: 8, help: 'Immutable record of important actions in your school.' },
-  { key: 'office-logins', label: 'Office Logins', path: 'office-logins', icon: KeyRound, phase: 2, help: 'Create Principal / Director (School Admin) logins.' },
+  { key: 'audit-log', label: 'Audit Log', path: 'audit-log', icon: History, phase: 8, roles: SUPER_ONLY, help: 'Immutable record of important actions in your school.' },
+  { key: 'office-logins', label: 'Office Logins', path: 'office-logins', icon: KeyRound, phase: 2, roles: SUPER_ONLY, help: 'Create Principal / Director (School Admin) logins.' },
   { key: 'store', label: 'Store & Sales', path: 'store', icon: ShoppingBag, phase: 8, help: 'School store items and sales billed to students.' },
   { key: 'salaries', label: 'Salaries', path: 'salaries', icon: WalletCards, phase: 8, help: 'Teaching and non-teaching staff salaries, including bulk pay.' },
   { key: 'expenses', label: 'Expenses', path: 'expenses', icon: Receipt, phase: 8, help: 'Operational expenses such as fuel, maintenance and utilities.' },
   { key: 'messages', label: 'Messages', path: 'messages', icon: MessagesSquare, phase: 8, help: 'Real-time staff chat and school announcements.' },
-  { key: 'recycle-bin', label: 'Recycle Bin', path: 'recycle-bin', icon: Trash2, phase: 3, help: 'Restore records that were deleted by mistake.' },
-  { key: 'backup', label: 'Backup & Restore', path: 'backup', icon: DatabaseBackup, phase: 9, help: 'Download backups of your school data and request restores.' },
+  { key: 'recycle-bin', label: 'Recycle Bin', path: 'recycle-bin', icon: Trash2, phase: 3, roles: SUPER_ONLY, help: 'Restore records that were deleted by mistake.' },
+  { key: 'backup', label: 'Backup & Restore', path: 'backup', icon: DatabaseBackup, phase: 9, roles: SUPER_ONLY, help: 'Download backups of your school data and request restores.' },
   { key: 'settings', label: 'Settings', path: 'settings', icon: Settings, phase: 2, help: 'School branding, fee policies, grading and integrations.' },
 ];
+
+/** Menu items visible to a role (items without `roles` are visible to all staff). */
+export function navigationFor(role) {
+  return staffNavigation.filter((item) => !item.roles || item.roles.includes(role));
+}
 
 export function findNavItem(pathname) {
   const segment = pathname.split('/').filter(Boolean)[1];

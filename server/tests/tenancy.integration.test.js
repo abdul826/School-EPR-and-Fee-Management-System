@@ -43,7 +43,7 @@ describe('school onboarding', () => {
     expect(admins).toHaveLength(1);
     expect(admins[0].email).toBe('owner@school-a.test');
     expect(admins[0].mustChangePassword).toBe(true);
-    expect(admins[0].passwordHash).toMatch(/^\$2[aby]\$12\$/);
+    expect(admins[0].passwordHash).toMatch(new RegExp(`^\\$2[aby]\\$${ctx.config.auth.bcryptCost}\\$`));
     const settings = await SchoolSettings.findOne().lean();
     expect(settings.branding.name).toBe('Alpha Public School');
   });

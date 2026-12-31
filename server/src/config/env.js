@@ -35,6 +35,19 @@ const envSchema = z.object({
     .default('localhost'),
   ALLOW_TENANT_HEADER: booleanFromString.default(false),
   CORS_ORIGINS: z.string().default(''),
+
+  JWT_SCHOOL_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  JWT_PLATFORM_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+  REFRESH_REUSE_GRACE_MS: z.coerce.number().int().min(0).max(60_000).default(10_000),
+  COOKIE_SECURE: booleanFromString.optional(),
+  BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
+  LOGIN_MAX_FAILURES: z.coerce.number().int().min(3).max(20).default(5),
+  LOGIN_LOCK_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  LOGIN_RATE_LIMIT_PER_IP: z.coerce.number().int().min(1).default(30),
+  LOGIN_RATE_LIMIT_PER_IDENTIFIER: z.coerce.number().int().min(1).default(10),
+  LOGIN_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(10).default(15 * 60),
 });
 
 export function loadConfig(source = process.env) {
@@ -50,6 +63,15 @@ export function loadConfig(source = process.env) {
   }
   if (env.PLATFORM_DB_NAME.startsWith(env.TENANT_DB_PREFIX)) {
     throw new Error('PLATFORM_DB_NAME must not start with TENANT_DB_PREFIX (platform DB could be addressed as a school DB)');
+  }
+  if (env.JWT_SCHOOL_SECRET === env.JWT_PLATFORM_SECRET) {
+    throw new Error('JWT_SCHOOL_SECRET and JWT_PLATFORM_SECRET must be different');
+  }
+  if (env.NODE_ENV === 'production' && env.BCRYPT_COST < 12) {
+    throw new Error('BCRYPT_COST must be at least 12 in production');
+  }
+  if (env.NODE_ENV === 'production' && env.COOKIE_SECURE === false) {
+    throw new Error('COOKIE_SECURE cannot be disabled in production');
   }
 
   return Object.freeze({
@@ -78,6 +100,22 @@ export function loadConfig(source = process.env) {
       origins: env.CORS_ORIGINS.split(',')
         .map((o) => o.trim())
         .filter(Boolean),
+    }),
+    auth: Object.freeze({
+      schoolSecret: env.JWT_SCHOOL_SECRET,
+      platformSecret: env.JWT_PLATFORM_SECRET,
+      accessTtlSeconds: env.ACCESS_TOKEN_TTL_SECONDS,
+      refreshTtlMs: env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
+      refreshReuseGraceMs: env.REFRESH_REUSE_GRACE_MS,
+      cookieSecure: env.COOKIE_SECURE ?? env.NODE_ENV === 'production',
+      bcryptCost: env.BCRYPT_COST,
+      maxFailedLogins: env.LOGIN_MAX_FAILURES,
+      lockMs: env.LOGIN_LOCK_MINUTES * 60 * 1000,
+      rateLimit: Object.freeze({
+        perIp: env.LOGIN_RATE_LIMIT_PER_IP,
+        perIdentifier: env.LOGIN_RATE_LIMIT_PER_IDENTIFIER,
+        windowSeconds: env.LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+      }),
     }),
   });
 }

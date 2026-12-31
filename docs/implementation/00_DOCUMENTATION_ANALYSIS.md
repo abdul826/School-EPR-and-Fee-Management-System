@@ -114,9 +114,9 @@ Format: **Problem → Affected docs → Impact → Correction → Implementation
 | Confirmed | FEAT-A01–A44 (03), FR-001–FR-042 (05) |
 | Proposed (original) | 07 schemas, 08 endpoints, 06 module layout |
 | Recommended (ours) | ADR-001…ADR-014, enrollment model, credit ledger, idempotency, OAuth Razorpay |
-| Unverified | Register flow, Undo Services, help content, 9th quick action, grade bands |
+| Unverified | Register flow (decided Q-01), help content, 9th quick action, grade bands |
 | Deferred | AWS deployment, biometric, live Razorpay, live WhatsApp, Google Drive sync |
 
 ## 4. Business Decisions
 
-All 12 questions (Q-01 … Q-12) were answered on 2026-12-31 and are recorded in `07_DEVELOPMENT_ROADMAP.md` §"Business Decisions", `01_FINAL_PRD.md` §4 and `architecture_decisions.md` (ADR-016…ADR-022). Only Q-02 (`Undo Services`) remains open, deferred to the Student Management phase.
+All 12 questions (Q-01 … Q-12) were answered on 2026-12-31 and are recorded in `07_DEVELOPMENT_ROADMAP.md` §"Business Decisions", `01_FINAL_PRD.md` §4 and `architecture_decisions.md` (ADR-016…ADR-022). Q-02 (`Undo Services`) was decided later the same day: it undoes a Promote Class batch (ADR-027).

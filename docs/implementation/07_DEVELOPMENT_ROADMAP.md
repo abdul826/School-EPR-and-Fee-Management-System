@@ -1,4 +1,4 @@
-﻿# 07 — Development Roadmap (SaaS-adapted)
+# 07 — Development Roadmap (SaaS-adapted)
 
 Adapted from the 8-phase roadmap in `docs/09_CLAUDE_DEVELOPMENT_HANDOFF.md` §6. One milestone at a time; each milestone ends with tests passing, docs updated and a **git commit**. AWS deployment stays deferred.
 
@@ -28,14 +28,24 @@ Milestone status values: Planned · In Progress · Implemented · Tested · Comp
 
 ## Phase 2 — Authentication, platform console, public site
 - **Objective:** secure login for all roles; platform onboarding UI; public site + admission form.
-- **Backend:** platform auth, school auth (email/phone), refresh rotation + reuse detection, CSRF, login rate-limit/lockout, RBAC + tenant guard, Office Logins, Give Access (bulk/individual), public school-info + admissions.
+- **Backend:** platform auth, school auth (email/phone), refresh rotation + reuse detection, CSRF, login rate-limit/lockout, RBAC + tenant guard, Office Logins, public school-info + admissions.
 - **Frontend:** login, platform console (schools list/onboard/suspend), public landing (IMG-01/02), admissions queue, change-password.
 - **DB:** `platform_admins`, `platform_sessions`, `refresh_sessions`, `admission_applications`.
 - **Tests:** authn, authz matrix, token-from-school-A on school-B host → 403, platform token on tenant route → 401/403, lockout, CSRF.
-- **Completion:** each role can log in only to its own school; matrix tests green.
+- **Completion:** each role can log in only to its own school; matrix tests green. **Status: Completed 2026-12-31** (see `test_results.md` M2.1–M2.8).
+- **Milestones (planned 2026-12-31, branch `phase-2/auth`):**
+  - **M2.1** School auth core (server): JWT access + rotating refresh with reuse detection, cookies, CSRF, login rate limit + lockout, `authenticate`/`requireRole`, forced password change, auth audit.
+  - **M2.2** Platform auth + Platform API: `platform_admins`, `platform_sessions`, CLI bootstrap, `platform.<base>` host, schools list/onboard/status, platform audit list.
+  - **M2.3** Office Logins (server).
+  - **M2.4** Public site + admissions API, branding/public-site settings.
+  - **M2.5** Client auth (login, change password, guards, CSRF/refresh interceptors, logout).
+  - **M2.6** Client public site, Apply form, Admissions, Office Logins, Settings pages.
+  - **M2.7** Client Platform Console.
+  - **M2.8** Phase 2 verification (authz matrix, browser E2E, docs).
+- **Scope change:** *Give Access* (bulk/individual student & teacher logins, FR-005) moved to **Phase 3** — it needs the `students` / `staff` collections created there. Q-03 (forced password change) is already enforced by the M2.1 auth core, so Give Access only has to set `mustChangePassword=true`.
 
 ## Phase 3 — Masters & student lifecycle with academic history
-- **Backend:** academic years, classes, sections, subjects, buses/stoppages, staff/teachers, students + enrollments, filters, import/export (CSV/JSON/PDF), bulk add, roll numbers, promotion/retain/pass-out/undo, mark left/undo/TC, recycle bin, report-to-office, bonafide, ID cards. **`Undo Services`: scope to be confirmed with the business at the start of this phase (Q-02 deferred) — not built on assumptions.**
+- **Backend:** Give Access (bulk shared class password / individual, students & teachers — moved from Phase 2), academic years, classes, sections, subjects, buses/stoppages, staff/teachers, students + enrollments, filters, import/export (CSV/JSON/PDF), bulk add, roll numbers, promotion/retain/pass-out/undo, mark left/undo/TC, recycle bin, report-to-office, bonafide, ID cards. **`Undo Services` (Q-02, decided 2026-12-31): undoes a Promote Class batch** — the toolbar button next to *Promote Class* reverts a promotion done by mistake (see Business Decisions).
 - **Frontend:** Students page (IMG-04), modals, Teachers/Staff/Subjects/Transport pages.
 - **Tests:** promotion keeps history; undo; recycle-bin conflict; teacher scoping.
 
@@ -82,7 +92,7 @@ Complete the full ERP for **one pilot school** first, phase by phase, while keep
 | ID | Decision | Implemented in |
 |---|---|---|
 | Q-01 | **Approved.** Public `Register` redirects to **Apply for Admission**. | Phase 2 |
-| Q-02 | **Deferred.** `Undo Services` revisited during the Student Management phase; no unverified behaviour will be invented. Button not built until scope is confirmed. | Phase 3 (re-ask) |
+| Q-02 | **Decided 2026-12-31.** `Undo Services` = undo a **Promote Class** batch done by mistake (owner's reading of the demo: the button sits next to *Promote Class* and the presenter says promotions done by mistake can be undone). Rules: newest batch first; only if no new-year records (fees, attendance, marks, payments) depend on the batch, otherwise `409` with the blocking records; restores previous enrollments exactly (incl. retained / passed-out); reason mandatory; audited. Not used for transport/fee changes. | Phase 3 |
 | Q-03 | **Approved.** Force password change on first login for all provisioned accounts (incl. shared class passwords). | Phase 2 |
 | Q-04 | **Approved.** School Super Admin requests full ("Replace everything") restore; Platform Admin approves. | Phase 9 |
 | Q-05 | **Approved.** Cheque payments allocated to invoices **only after clearance**. | Phase 5 |

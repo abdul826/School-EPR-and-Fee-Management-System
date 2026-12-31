@@ -1,9 +1,7 @@
-import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { AppError, Errors } from '../lib/errors.js';
+import { generateTemporaryPassword, hashPassword, strongPasswordSchema } from '../lib/password.js';
 import { isValidSlug, normalizeSlug, tenantDbNameFor } from '../tenancy/slug.js';
-
-const BCRYPT_COST = 12;
 
 const onboardSchema = z.object({
   slug: z
@@ -21,15 +19,15 @@ const onboardSchema = z.object({
   admin: z.object({
     fullName: z.string().trim().min(2).max(120),
     email: z.email().transform((e) => e.toLowerCase()),
-    password: z
-      .string()
-      .min(10, 'Password must be at least 10 characters')
-      .max(128)
-      .regex(/[A-Za-z]/, 'Password must contain a letter')
-      .regex(/[0-9]/, 'Password must contain a digit'),
+    // Omitted → a temporary password is generated and returned once.
+    password: strongPasswordSchema.optional(),
   }),
   actor: z.string().trim().min(1).max(120),
 });
+
+function auditMeta({ actorId, ip, requestId } = {}) {
+  return { actorId, ip, requestId };
+}
 
 async function databaseHasData(connection, dbName) {
   const collections = await connection.getClient().db(dbName).listCollections({}, { nameOnly: true }).toArray();
@@ -41,12 +39,13 @@ async function databaseHasData(connection, dbName) {
  * default settings + first SCHOOL_SUPER_ADMIN (one transaction) → ACTIVE.
  * Any failure rolls back the platform record and the new database.
  */
-export async function onboardSchool(ctx, input) {
+export async function onboardSchool(ctx, input, meta = {}) {
   const parsed = onboardSchema.safeParse(input);
   if (!parsed.success) {
     throw Errors.validation(parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
   }
   const { slug, name, contact, admin, actor } = parsed.data;
+  const temporaryPassword = admin.password ? undefined : generateTemporaryPassword();
   const { School, PlatformAuditLog } = ctx.platformModels;
   const dbName = tenantDbNameFor(slug, ctx.config.mongo.tenantDbPrefix);
 
@@ -62,7 +61,7 @@ export async function onboardSchool(ctx, input) {
 
   try {
     await ctx.connections.syncIndexes(tenant);
-    const passwordHash = await bcrypt.hash(admin.password, BCRYPT_COST);
+    const passwordHash = await hashPassword(admin.password ?? temporaryPassword, ctx.config.auth.bcryptCost);
     const { SchoolSettings, User, AuditLog } = tenant.models;
 
     let adminUser;
@@ -86,10 +85,10 @@ export async function onboardSchool(ctx, input) {
     school.status = 'ACTIVE';
     school.activatedAt = new Date();
     await school.save();
-    await PlatformAuditLog.create({ actor, action: 'SCHOOL_ONBOARDED', tenantId: school._id, metadata: { slug, dbName } });
+    await PlatformAuditLog.create({ ...auditMeta(meta), actor, action: 'SCHOOL_ONBOARDED', tenantId: school._id, metadata: { slug, dbName } });
     ctx.directory.invalidate(slug);
 
-    return { school: school.toObject(), adminUserId: String(adminUser._id) };
+    return { school: school.toObject(), adminUserId: String(adminUser._id), ...(temporaryPassword ? { temporaryPassword } : {}) };
   } catch (err) {
     ctx.connections.evict(school._id);
     await tenant.db.dropDatabase().catch(() => {});
@@ -105,7 +104,7 @@ const statusSchema = z.object({
   actor: z.string().trim().min(1).max(120),
 });
 
-export async function setSchoolStatus(ctx, input) {
+export async function setSchoolStatus(ctx, input, meta = {}) {
   const parsed = statusSchema.safeParse(input);
   if (!parsed.success) {
     throw Errors.validation(parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
@@ -124,7 +123,7 @@ export async function setSchoolStatus(ctx, input) {
 
   ctx.directory.invalidate(school.slug);
   if (status !== 'ACTIVE') ctx.connections.evict(school._id);
-  await PlatformAuditLog.create({ actor, action: 'SCHOOL_STATUS_CHANGED', tenantId: school._id, metadata: { previous, status, reason } });
+  await PlatformAuditLog.create({ ...auditMeta(meta), actor, action: 'SCHOOL_STATUS_CHANGED', tenantId: school._id, metadata: { previous, status, reason } });
 
   return school.toObject();
 }

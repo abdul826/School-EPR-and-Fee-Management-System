@@ -10,6 +10,14 @@ const leaderSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const whyUsItemSchema = new mongoose.Schema(
+  {
+    title: { type: String, trim: true, maxlength: 80 },
+    text: { type: String, trim: true, maxlength: 300 },
+  },
+  { _id: false }
+);
+
 export const schoolSettingsSchema = new mongoose.Schema(
   {
     singletonKey: { type: String, default: 'settings', unique: true, immutable: true },
@@ -25,6 +33,14 @@ export const schoolSettingsSchema = new mongoose.Schema(
       admissionsOpen: { type: Boolean, default: false },
       highlights: { type: [String], default: [] },
       leadership: { type: [leaderSchema], default: [] },
+    },
+    // Content of the public landing page (FR-002); every section is optional and hidden when empty.
+    publicSite: {
+      aboutTitle: { type: String, trim: true, maxlength: 120 },
+      aboutText: { type: String, trim: true, maxlength: 2000 },
+      whyUsTitle: { type: String, trim: true, maxlength: 120 },
+      whyUs: { type: [whyUsItemSchema], default: [] },
+      feesNote: { type: String, trim: true, maxlength: 1000 },
     },
     academic: {
       maxClass: { type: Number, default: 10, min: 1, max: 12 },

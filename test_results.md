@@ -50,3 +50,143 @@ Production build: ✅ `dist/` 387.6 kB JS (129.8 kB gzip), 22.3 kB CSS.
 - Mobile width: hamburger opens the menu sheet; Help (मदद) drawer shows page-specific help and moves focus to Close.
 - `http://no-such-school.localhost:5173/` → "School not found" screen with request reference.
 - Network: exactly 1 `/api/v1/tenant/context` request per page load.
+
+## 2026-12-31 — Milestone M2.1 (School authentication core)
+
+**Command:** `npm test` (root → server + client). Branch `phase-2/auth`. New dependency: `jsonwebtoken@9.0.3`.
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/unit.auth.test.js` — Indian phone normalisation (E.164), email/phone identifier parsing, secret length/distinctness, production guards (bcrypt cost, Secure cookies) | 6 | ✅ Pass |
+| `server/tests/auth.integration.test.js` — CSRF required on login; email login + cookie attributes (HttpOnly, SameSite=Lax, scoped paths); identical error for wrong password / unknown account + audit; phone login; same email in two schools stays separate; lockout (even with correct password) + unlock; per-identifier and per-IP rate limits with tenant-namespaced Redis keys + `Retry-After`; forced password change gate (Q-03); change-password validation; password change revokes other sessions and stale access tokens; role guard; deactivated user rejected immediately; refresh rotation; parallel-tab grace; refresh reuse → family revoked + audit; logout; refresh tokens stored only as hashes; School A access token on School B host → `403 TENANT_MISMATCH`; School A refresh token on School B → 401; platform-realm / wrong-audience / tampered / `alg:none` tokens → 401 | 22 | ✅ Pass |
+| Existing server suites (config tests updated to supply secrets; bcrypt-cost assertion now follows config) | 33 | ✅ Pass |
+| **Server total** | **61** | **61 passed** |
+| Client suites (unchanged) | 14 | ✅ Pass |
+
+### Mutation check (tests proven to catch regressions)
+Temporarily removed each control and re-ran `auth.integration.test.js` (restored afterwards):
+| Removed control | Result |
+|---|---|
+| `tid` vs host tenant check | 2 tests failed ✅ |
+| Session-family revocation on refresh reuse | 1 test failed ✅ |
+| `mustChangePassword` gate | 1 test failed ✅ |
+| Account lockout check | 1 test failed ✅ |
+
+### Other verification
+- `npm run tenant:sync-indexes -w server` against local Docker MongoDB → `refresh_sessions` created in `erp_t_school_a` / `erp_t_school_b` with indexes `userId_1, tokenHash_1 (unique), familyId_1, expiresAt_1 (TTL)`.
+- Fixed during the milestone: Mongoose 9 deprecation of `findOneAndUpdate({ new })` → `returnDocument`.
+## 2026-12-31 — Milestone M2.2 (Platform authentication & Platform API)
+
+**Command:** `npm test -w server`.
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/platform.integration.test.js` — platform API only on `platform.localhost` (404 on school/bare hosts); school APIs not served on platform host; CSRF on login; uniform bad-credential error; platform cookies scoped to `/api/v1/platform`; refresh rotation + logout; school token rejected on platform routes and platform token rejected on school routes; forced password change for provisioned platform admins; duplicate admin 409; schools API requires session; onboarding via API with one-time temporary password (school owner logs in with it, `mustChangePassword=true`); platform audit carries actor, actorId, requestId; validation (bad slug 400, duplicate 409); list filter/search/pagination incl. regex-injection-safe search; suspend → school host `403 TENANT_SUSPENDED` → reactivate; invalid status/unknown id; audit list + tenant filter; platform audit immutable | 15 | ✅ Pass |
+| All server suites | 76 | ✅ 76 passed |
+
+Mutation check: removing `requirePlatformHost` → 1 test failed ✅ (restored).
+Refactor: school login now uses the shared `verifyLoginAttempt` helper (same lockout/timing rules for both realms); all M2.1 tests still green.
+## 2026-12-31 — Milestone M2.3 (Office Logins)
+
+**Command:** `npm test` (root).
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/officeLogins.integration.test.js` — 401 unauthenticated; `PASSWORD_CHANGE_REQUIRED` for pending owner; 403 for SCHOOL_ADMIN/TEACHER/PARENT; CSRF; create Principal with one-time temp password → phone login → forced change; owner-chosen password; list never leaks hashes; validation (name/email/phone/password); duplicate email/phone 409; per-school separation (same email allowed in another school); deactivate ends sessions + blocks login, reactivate; reset password unlocks + ends sessions + forces change + audit; cannot change self / another super admin / teacher / unknown / malformed id; School B owner cannot touch School A admin by id | 9 | ✅ Pass |
+| All server suites | 85 | ✅ 85 passed |
+| Client suites | 14 | ✅ 14 passed |
+
+Mutation check: removing `requireRole('SCHOOL_SUPER_ADMIN')` → 1 test failed ✅ (restored).
+## 2026-12-31 — Milestone M2.4 (Public site API, admissions queue, branding settings)
+
+**Command:** `npm test` (root).
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/admissions.integration.test.js` — SCH_SUPER updates branding + public-site content (normalised phone/email/short code; audit lists only changed fields; `/tenant/context` reflects it); settings validation (colour, https-only logo URL, ≤8 highlights, phone); SCH_ADMIN read-only, TEACHER 403; anonymous `/public/school-info` without internal fields; `409 ADMISSIONS_CLOSED`; anonymous submission without CSRF, per-school numbering `APP-YYYY-00001`…; stored phone E.164, email lowercased, IP only as hash; validation (name, phone, future DOB, email, gender); honeypot silently dropped; 5/hour per IP per school (School B unaffected); queue requires staff role; search by name/phone digits, status filter, `byStatus` counts, regex-safe search; workflow NEW→CONTACTED→APPROVED with history + audit, illegal moves 409, rejection needs a reason; School B cannot read/update School A's application by id | 13 | ✅ Pass |
+| All server suites | 98 | ✅ 98 passed |
+| Client suites | 14 | ✅ 14 passed |
+
+Mutation check: removing the status-transition guard → 1 test failed ✅ (restored).
+`npm run tenant:sync-indexes -w server` → `counters` and `admission_applications` created in both local school DBs.
+## 2026-12-31 — Milestone M2.5 (Client authentication)
+
+**New client deps:** `react-hook-form@7.94`, `@hookform/resolvers@7.1.2`, `zod@4.6.7` (React 18 peer range verified; all resolver peers optional).
+**Command:** `npx vitest run` (client), `npx vite build`.
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/api/client.test.js` — CSRF header only on unsafe methods; `ensureCsrf` fetches only when missing (school/platform prefix); concurrent 401s → exactly one refresh then retries; platform requests use `/platform/auth/refresh`; failed refresh notifies listeners without looping; no refresh for login failures; no refresh when the browser never had a session | 7 | ✅ Pass |
+| `client/src/auth.test.jsx` — anonymous → login → back to the originally requested page; client-side validation with `aria-invalid`; INVALID_CREDENTIALS / RATE_LIMITED messages; open-redirect target ignored; Teacher → `/teacher`, Parent → `/portal`, both kept out of the console; forced password change (validation, success → dashboard); wrong current password; School Admin menu hides Office Logins / Recycle Bin / Backup / Audit Log and direct URL redirects; sign out | 11 | ✅ Pass |
+| `client/src/App.test.jsx` (updated for sessions: StrictMode → exactly one `/tenant/context` and one `/auth/me`) | 10 | ✅ Pass |
+| `client/src/lib/format.test.js` | 4 | ✅ Pass |
+| **Client total** | **32** | **32 passed** |
+
+Build: ✅ (warning: main chunk > 500 kB after adding forms/validation — route-level code splitting planned in M2.8).
+
+### Defect found and fixed
+- **Post-login redirect lost** (found by test): React Router 7 runs navigations in a transition, so the login page re-rendered once more and its "already signed in" redirect overrode the requested page. Fixed by a single declarative redirect that honours a validated `from` path.
+- **Useless refresh call for first-time visitors** (found in browser console): `/auth/me` 401 triggered a refresh that could only fail (no CSRF cookie ⇒ no session). Interceptor now skips it; covered by test.
+
+### Live end-to-end (API :5000 + Vite :5173, local Docker Mongo/Redis)
+1. `npm run platform:create-admin` → local platform admin (credentials kept outside the repo).
+2. Platform API over `platform.localhost`: CSRF → login 200 → `GET /platform/schools` lists `school-a`, `school-b` → `POST /platform/schools` onboarded `demo-school` → `erp_t_demo_school` with a one-time temporary password.
+3. Browser `http://demo-school.localhost:5173/console/admissions` → redirected to `/login` (Demo Public School branding) → temp password → forced **Set a new password** → dashboard.
+4. `document.cookie` exposes only `erp_csrf` (session cookies are HttpOnly). Reload keeps the session; full 27-item menu for Super Admin; Sign out → `/console/settings` redirects to `/login`.
+## 2026-12-31 — Milestone M2.6 (Public site & console pages)
+
+**Command:** `npm test` (root), `npx vite build` (client).
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/pages.test.jsx` — landing shows only configured sections (no Fees link without a fees note), highlights, Register/Login links; nothing invented for an unconfigured school; `/register` → Apply form, client validation, submission → application number; closed-admissions notice; "Go to dashboard" for signed-in users; admissions counts, drawer, rejection needs a note, workflow call; search + status filter params; office login creation → one-time temporary password → pending badge; deactivate with confirmation; 409 conflict message; settings save (empty repeater rows dropped, sidebar branding updated live); School Admin read-only settings; settings validation; dashboard real counts + role-specific quick actions | 13 | ✅ Pass |
+| All client suites | 45 | ✅ 45 passed |
+| All server suites (logout now also clears the CSRF cookie — assertion added) | 98 | ✅ 98 passed |
+
+Build: ✅ route-level code splitting — main chunk 604 kB → 402 kB (no size warning); pages load as separate chunks.
+
+### Live end-to-end (demo-school, API + Vite)
+1. Owner signs in → Settings: short code, colour `#0F766E`, tagline, admissions open, 2 highlights, Principal card, phone `98000 11111` (stored `+919800011111`), address, About, Why-us point → saved; sidebar monogram + colour update instantly.
+2. `/` shows the configured landing (About · Why us · Contact; no Fees link) — screenshot matches IMG-01 layout.
+3. Register → `/apply` → application `APP-2026-00001`; honeypot not visible.
+4. Admissions → drawer → "Mark contacted" with note → tabs `All 1 · New 0 · Contacted 1`.
+5. Office Logins → create "Prakash Rao" (mobile `98111 22233`) → one-time temporary password shown → row shows *Password change pending*.
+6. Sign out → Principal signs in **by mobile number** with the temp password → forced change → dashboard "Welcome back, Prakash"; menu 23 items (Office Logins, Recycle Bin, Backup, Audit Log hidden); `/console/office-logins` redirects to dashboard; Settings read-only.
+7. Sign out → public page makes no session calls (CSRF cookie cleared on logout).
+
+### Defects found and fixed
+- API dev server restarted mid-test because `node --watch` reacts to `node_modules` changes during `npm install` (one 502) — environmental, no code change.
+- Redundant `/auth/me` + refresh 401s after logout — fixed by clearing the CSRF cookie on logout and skipping session checks without it.
+## 2026-12-31 — Milestone M2.7 (Platform Console client)
+
+**Command:** `npx vitest run` (client), `npx vite build`.
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/platform/platform.test.jsx` — platform host detection; platform host never requests `/tenant/context`; neutral branding; platform login (wrong password message, `ensureCsrf('/platform/auth')`); schools table with database name and school URL; onboarding with auto-suggested address, exact request payload, one-time password + school link; reserved address rejected client-side; suspension requires a reason (PATCH payload checked); audit log rendering; sign out; slug suggestion (30-char cap) | 9 | ✅ Pass |
+| All client suites | 54 | ✅ 54 passed |
+
+Build: ✅ Platform console is a separate lazy chunk (`PlatformApp` 7.4 kB) — school users never download it.
+
+### Live end-to-end
+- `http://platform.localhost:5173` → "School ERP Platform" sign-in → Schools: `demo-school`, `school-b`, `school-a` with their database names.
+- Suspend *Demo Public School* with a reason → `http://demo-school.localhost:5173` shows **School account suspended** (with request reference) → Activate → public site back.
+- Audit log lists `SCHOOL_STATUS_CHANGED` (both directions, with reason), `PLATFORM_LOGIN`, `SCHOOL_ONBOARDED`, `PLATFORM_ADMIN_CREATED` with actor and IP.
+## 2026-12-31 — Milestone M2.8 (Phase 2 verification)
+
+**Command:** `npm test` (root).
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/authz-matrix.integration.test.js` — 10 endpoints × 9 callers (anonymous, pending-password owner, SCHOOL_SUPER_ADMIN, SCHOOL_ADMIN, TEACHER, PARENT, STUDENT, School B session on School A host, platform token as school cookie) against the roles matrix in `05_ROLES_AND_PERMISSIONS.md`; platform routes accept only platform sessions and do not exist on school hosts; settings GET→PUT round-trip | 11 | ✅ Pass |
+| `server/tests/auth.integration.test.js` (+2: deterministic rotation interleaving; 5 rounds of truly parallel two-tab refresh) | 24 | ✅ Pass |
+| **Server total** | **111** | **111 passed** |
+| **Client total** | **54** | **54 passed** |
+| **Grand total** | **165** | **165 passed, 0 failed** |
+
+### Independent code review (read-only review agent over `main...phase-2/auth`) — 2 findings, both fixed
+1. **Refresh rotation race (Medium):** old token was revoked before its successor existed; a parallel refresh in that gap was treated as theft (family revoked) and the successor inserted afterwards stayed active in a "revoked" family. Fix: insert successor first, then conditionally revoke the old token (delete successor if the revoke loses). Proof: new deterministic test fails on the previous code (`REUSED` instead of `RACE`) and passes now. A purely timing-based parallel test did *not* reproduce it locally — hence the deterministic test.
+2. **Account enumeration via lockout (Medium):** locked accounts returned `429` + `Retry-After` while unknown identifiers returned `401`. Fix: locked accounts now return the same `401 INVALID_CREDENTIALS` with a dummy bcrypt compare; the login screen explains that repeated failures lock the account.
+
+### Also fixed in this milestone
+- **Settings round-trip (found by the matrix test setup):** `GET /settings/branding` returns `null` for empty fields, which `PUT` rejected. Optional fields now accept `null`.
