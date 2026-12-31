@@ -5,3 +5,5 @@ import './AuditLog.js';
 import './RefreshSession.js';
 import './Counter.js';
 import './AdmissionApplication.js';
+import './AcademicYear.js';
+import './AcademicStructure.js';

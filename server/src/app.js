@@ -14,6 +14,7 @@ import { officeLoginRoutes } from './modules/officeLogins/officeLogins.routes.js
 import { publicRoutes } from './modules/public/public.routes.js';
 import { admissionRoutes } from './modules/admissions/admissions.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
+import { academicRoutes } from './modules/academics/academics.routes.js';
 
 /** Allows configured origins plus `<base>` / `<slug>.<base>` (https only in production). */
 export function buildOriginChecker({ origins, baseDomain, isProduction }) {
@@ -85,6 +86,7 @@ export function createApp(ctx) {
   tenantScoped.use('/office-logins', officeLoginRoutes(ctx));
   tenantScoped.use('/public', publicRoutes(ctx));
   tenantScoped.use('/admissions', admissionRoutes(ctx));
+  tenantScoped.use(academicRoutes(ctx));
   tenantScoped.use('/settings', settingsRoutes(ctx));
   api.use(tenantScoped);
 

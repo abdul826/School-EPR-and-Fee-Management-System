@@ -37,7 +37,24 @@ Roadmap: `docs/implementation/07_DEVELOPMENT_ROADMAP.md`. Test evidence: `test_r
 
 Scope change: Give Access → Phase 3 (ADR-025).
 
-## Phase 3–9 — Planned
+## Phase 3 — Masters & student lifecycle — **In Progress** (branch `phase-3/students`)
+| Milestone | Status | Notes |
+|---|---|---|
+| M3.1 Academic masters (sessions with one current, classes with promotion order, sections, subjects, final class + session start month) | Completed | 124 server + 58 client tests; Settings → Academic setup, Subjects page |
+| M3.2 Teachers & staff + teacher access | Planned | |
+| M3.3 Transport masters | Planned | |
+| M3.4 Students + enrollments, filters, roll numbers, admission → student | Planned | Q-13 admission no. |
+| M3.5 Import / export / bulk add | Planned | |
+| M3.6 Give Access (students / parents) | Planned | Q-14 one parent per phone |
+| M3.7 Promotion / retain / pass-out / Undo Services | Planned | ADR-027 |
+| M3.8 Mark left / undo / TC / bonafide | Planned | |
+| M3.9 Recycle bin + report to office | Planned | |
+| M3.10 ID cards | Planned | |
+| M3.11 Phase 3 verification | Planned | |
+
+Phase 2 was merged to `main` via PR #1 (`b674b44`).
+
+## Phase 4–9 — Planned
 See roadmap. Phase 10 (AWS deployment) — Deferred.
 
 ## Business decisions — **Recorded 2026-12-31**
@@ -56,7 +73,7 @@ All 12 decisions recorded (roadmap §"Business Decisions", PRD §4, ADR-016…02
 - shadcn/ui components are hand-adapted with `forwardRef` for React 18 (upstream templates assume React 19 ref-as-prop).
 - Tenant directory cache is per-process (≤30s staleness across instances); Redis pub/sub invalidation planned with multi-instance deployment.
 - All tenant DBs share one MongoDB user; per-tenant DB users are an optional later hardening.
-- Phase 2 commits are local on `phase-2/auth`; push / merge to `main` awaits owner approval.
+- Work happens on feature branches; merges to `main` go through a GitHub pull request after owner review.
 - Dashboard shows only admission figures; student/fee KPIs arrive with Phases 3–5.
 - No self-service *forgot password* (staff reset via Office Logins; owner via platform support). Email/SMS reset needs a messaging provider (Phase 8).
 - Logo is a https URL; file upload arrives with secure file storage.

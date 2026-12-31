@@ -190,3 +190,15 @@ Build: ✅ Platform console is a separate lazy chunk (`PlatformApp` 7.4 kB) — 
 
 ### Also fixed in this milestone
 - **Settings round-trip (found by the matrix test setup):** `GET /settings/branding` returns `null` for empty fields, which `PUT` rejected. Optional fields now accept `null`.
+## 2026-12-31 — Milestone M3.1 (Academic masters) — branch `phase-3/students`
+
+Baseline: PR #1 merged to `main` (`b674b44`); `npm test` on merged main → 111 + 54 passed.
+**Command:** `npm test` (root), `npx vite build`.
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/academics.integration.test.js` — session dates from start month (incl. leap year, January start); first session auto-current, switching keeps exactly one current + audit; duplicate / overlapping (after start-month change) / out-of-range sessions rejected; bulk classes in order with shared sections; later classes appended; case/space-insensitive duplicates (409) and duplicates inside one request (400, nothing written); section add/rename/deactivate with per-class uniqueness; reorder requires every class once; final class cannot be deactivated; subjects create/edit/clear code/deactivate with unique name and code; teacher 403 / anonymous 401; academic settings Super-Admin-only and validated; School B cannot see or change School A's classes/sections or point its final class at them; unknown routes still 404; every change audited | 13 | ✅ Pass |
+| `client/src/academics.test.jsx` — first session + classes with sections + final class saved (exact payloads); move-up reorder and make-current; server conflict message; rules read-only for School Admin; Subjects add / duplicate error / edit / deactivate | 4 | ✅ Pass |
+| **Totals** | **124 server + 58 client = 182** | **182 passed** |
+
+Live check (demo-school): session 2026-27 (current), 13 classes Nursery → Class 10 each with sections A, B, final class = Class 10, subjects English/Hindi/Mathematics. `tenant:sync-indexes` created the new collections in all 3 local school DBs.

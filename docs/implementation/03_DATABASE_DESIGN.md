@@ -39,9 +39,9 @@
 ### B2. Academic structure & people
 | Collection | Notes | Phase |
 |---|---|---|
-| `academic_years` | `name` ('2026-27') unique, `startDate`, `endDate`, `isCurrent` (partial unique) | 3 |
+| `academic_years` | `name` ('2026-27') unique, `startYear` unique, `startDate`, `endDate` (YYYY-MM-DD, derived from `school_settings.academic.sessionStartMonth`), `isCurrent` (partial unique) | 3 (implemented M3.1) |
 | `classes` | master, not year-bound: `name`, `order` (unique), `isActive` | 3 |
-| `sections` | `classId`, `name`, `classTeacherId?`, `isActive`; unique `{classId,name}` | 3 |
+| `sections` | `classId`, `name`, `nameKey` (case-insensitive), `classTeacherId?`, `isActive`; unique `{classId,nameKey}`. `classes`: `name`, `nameKey` unique, `order` (promotion order), `isActive`. `subjects`: `name`, `nameKey` unique, `code?` (unique partial), `isActive`. `school_settings.academic.finalClassId` replaces the numeric `maxClass` for pass-out | 3 (implemented M3.1) |
 | `students` | **identity only**: `admissionNo` (unique partial), `firstName`, `lastName`, `gender`, `dob`, `category`, `subCategory`, `photoUrl`, `address`, `guardian{fatherName, motherName, phone, email}`, `parentUserIds[]`, `admissionDate`, `admissionAcademicYearId` (drives "new admission"), `transport{uses, mode, busId, stoppageId, monthlyFeePaise}`, `previousDuesPaise`, `status` (`ACTIVE`,`LEFT`,`PASSED_OUT`), `leftInfo{}`, `teacherReport{}`, `currentEnrollmentId`, `creditBalancePaise` (cache of ledger), `deletedAt` | 3 |
 | `student_enrollments` | **academic history**: `studentId`, `academicYearId`, `classId`, `sectionId`, `rollNo`, `status` (`ENROLLED`,`PROMOTED`,`RETAINED`,`PASSED_OUT`,`LEFT`), `promotionBatchId?`, `enrolledAt`, `closedAt?`; unique `{studentId, academicYearId}`; index `{academicYearId, classId, sectionId, rollNo}` | 3 |
 | `promotion_batches` | `fromYearId`, `toYearId`, `sourceClassId/SectionId`, `targetClassId/SectionId`, `changes[{studentId, fromEnrollmentId, toEnrollmentId, outcome}]`, `isUndone` | 3 |

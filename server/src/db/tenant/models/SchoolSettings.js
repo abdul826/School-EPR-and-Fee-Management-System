@@ -44,6 +44,8 @@ export const schoolSettingsSchema = new mongoose.Schema(
     },
     academic: {
       maxClass: { type: Number, default: 10, min: 1, max: 12 },
+      // Highest class the school teaches; students promoted out of it become PASSED_OUT.
+      finalClassId: { type: mongoose.Schema.Types.ObjectId, default: null },
       sessionStartMonth: { type: Number, default: 4, min: 1, max: 12 },
       timezone: { type: String, default: 'Asia/Kolkata' },
     },

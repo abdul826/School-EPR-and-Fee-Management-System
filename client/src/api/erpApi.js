@@ -16,7 +16,7 @@ const unwrap = (response) => response.data;
 export const erpApi = createApi({
   reducerPath: 'erpApi',
   baseQuery: axiosBaseQuery,
-  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding'],
+  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings'],
   endpoints: (build) => ({
     publicSchoolInfo: build.query({
       query: () => ({ url: '/public/school-info' }),
@@ -70,6 +70,77 @@ export const erpApi = createApi({
       transformResponse: unwrap,
       invalidatesTags: ['Branding', 'PublicInfo'],
     }),
+
+    academicYears: build.query({
+      query: () => ({ url: '/academic-years' }),
+      transformResponse: unwrap,
+      providesTags: ['AcademicYears'],
+    }),
+    createAcademicYear: build.mutation({
+      query: (body) => ({ url: '/academic-years', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['AcademicYears'],
+    }),
+    makeAcademicYearCurrent: build.mutation({
+      query: (id) => ({ url: `/academic-years/${id}/make-current`, method: 'post', data: {} }),
+      transformResponse: unwrap,
+      invalidatesTags: ['AcademicYears'],
+    }),
+    classes: build.query({
+      query: ({ includeInactive = false } = {}) => ({ url: '/classes', params: includeInactive ? { includeInactive: 'true' } : undefined }),
+      transformResponse: unwrap,
+      providesTags: ['Classes'],
+    }),
+    createClasses: build.mutation({
+      query: (body) => ({ url: '/classes', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Classes'],
+    }),
+    updateClass: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/classes/${id}`, method: 'patch', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Classes'],
+    }),
+    reorderClasses: build.mutation({
+      query: (classIds) => ({ url: '/classes/order', method: 'put', data: { classIds } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Classes'],
+    }),
+    createSection: build.mutation({
+      query: ({ classId, name }) => ({ url: `/classes/${classId}/sections`, method: 'post', data: { name } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Classes'],
+    }),
+    updateSection: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/sections/${id}`, method: 'patch', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Classes'],
+    }),
+    subjects: build.query({
+      query: () => ({ url: '/subjects', params: { includeInactive: 'true' } }),
+      transformResponse: unwrap,
+      providesTags: ['Subjects'],
+    }),
+    createSubject: build.mutation({
+      query: (body) => ({ url: '/subjects', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Subjects'],
+    }),
+    updateSubject: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/subjects/${id}`, method: 'patch', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Subjects'],
+    }),
+    academicSettings: build.query({
+      query: () => ({ url: '/settings/academic' }),
+      transformResponse: unwrap,
+      providesTags: ['AcademicSettings'],
+    }),
+    updateAcademicSettings: build.mutation({
+      query: (body) => ({ url: '/settings/academic', method: 'put', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['AcademicSettings'],
+    }),
   }),
 });
 
@@ -84,4 +155,18 @@ export const {
   useResetOfficeLoginPasswordMutation,
   useBrandingSettingsQuery,
   useUpdateBrandingSettingsMutation,
+  useAcademicYearsQuery,
+  useCreateAcademicYearMutation,
+  useMakeAcademicYearCurrentMutation,
+  useClassesQuery,
+  useCreateClassesMutation,
+  useUpdateClassMutation,
+  useReorderClassesMutation,
+  useCreateSectionMutation,
+  useUpdateSectionMutation,
+  useSubjectsQuery,
+  useCreateSubjectMutation,
+  useUpdateSubjectMutation,
+  useAcademicSettingsQuery,
+  useUpdateAcademicSettingsMutation,
 } = erpApi;
