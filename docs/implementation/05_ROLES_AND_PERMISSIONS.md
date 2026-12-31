@@ -45,7 +45,7 @@ Non-teaching staff have no login (as in the video).
 | Restore "Replace everything" | approve | request | — | — | — | — |
 | Pay fees online (Razorpay) | — | — | — | — | ✔ (when enabled) | — |
 
-*Restore approval split is a recommendation pending Q-04.*
+*Restore approval split decided (Q-04, ADR-021).*
 
 ## Enforcement rules
 

@@ -35,5 +35,5 @@ Original endpoint catalogue in `docs/08_API_DOCUMENTATION.md` remains the functi
 
 - `GET /payments/upi-qr/:studentId` now uses tenant `school_settings.upiVpa` (not `.env`).
 - `/receipt/:id` public page → requires auth; QR encodes `/public/receipts/verify/:token`.
-- `/backup/restore` → enqueues a job; `REPLACE_ALL` requires platform approval (pending Q-04).
+- `/backup/restore` → enqueues a job; `REPLACE_ALL` creates a restore request that requires Platform Admin approval (Q-04, ADR-021).
 - `ENABLE_RAZORPAY_UI` env → tenant setting `paymentsOnline.enabled` (only togglable when a test/live gateway link is ACTIVE).

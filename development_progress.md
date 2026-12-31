@@ -24,12 +24,15 @@ Roadmap: `docs/implementation/07_DEVELOPMENT_ROADMAP.md`. Test evidence: `test_r
 ## Phase 2–9 — Planned
 See roadmap. Phase 10 (AWS deployment) — Deferred.
 
-## Blocked / waiting on business decisions
-| Item | Waiting on |
+## Business decisions — **Recorded 2026-12-31**
+All 12 decisions recorded (roadmap §"Business Decisions", PRD §4, ADR-016…022). Delivery strategy: **pilot school first**, multi-school onboarding preserved.
+
+## Deferred / waiting
+| Item | Status |
 |---|---|
-| Production Razorpay OAuth | Q-11: Razorpay Technology Partner registration |
-| Production WhatsApp per school | Q-12: Meta Tech Provider / Embedded Signup |
-| Feature-level defaults | Q-01…Q-10 (defaults documented; not blocking Phase 1) |
+| Production Razorpay partner onboarding | Deferred (Q-11) — test mode only |
+| Production WhatsApp (school-owned WABA) | Deferred (Q-12) — sandbox only |
+| `Undo Services` | Deferred (Q-02) — scope to be verified in Student Management phase |
 
 ## Known limitations (current)
 - Tenant directory cache is per-process (≤30s staleness across instances); Redis pub/sub invalidation planned with multi-instance deployment.

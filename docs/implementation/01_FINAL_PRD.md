@@ -7,11 +7,11 @@
 | FR | Modification | Reason |
 |---|---|---|
 | FR-003 | Login is tenant-scoped (host). Phone uniqueness is per school. Parent logs in with guardian phone; student login optional. | H-04, ADR-002 |
-| FR-005 | Shared class password = initial password only, `mustChangePassword=true` (pending Q-03), lockout after repeated failures. | H-03 |
+| FR-005 | Shared class password = initial password only, `mustChangePassword=true` (decided Q-03), lockout after repeated failures. | H-03 |
 | FR-009 | Promotion creates new `student_enrollments`; history never overwritten; undo removes the new enrollments only if no dependent records (fees/attendance) exist in the new year. | H-02 |
 | FR-012 | Restore checks unique conflicts (e.g. reused admission no). | M-15 |
 | FR-017 | Spread-by-12 uses exact integer split (Σ = annual). UI hint shows "≈". | C-03 |
-| FR-018 | Late fee configured per school (`school_settings.lateFee`), computed server-side; cap/accrual pending Q-08. | M-07 |
+| FR-018 | Late fee configured per school (`school_settings.feePolicies.lateFee`: enabled, per-day amount, grace days, max cap — Q-08), computed server-side; disabled by default. | M-07 |
 | FR-021 | Bill lock derived from active allocations inside transactions; only void/refund unlocks. | H-06 |
 | FR-022 | UPI VPA per school setting; `Idempotency-Key` mandatory; server recomputes FIFO. | C-01, C-04 |
 | FR-023 | Advance credit backed by append-only credit ledger. | C-05 |
@@ -36,4 +36,23 @@
 
 ## 3. Deferred
 
-AWS deployment, live Razorpay, live WhatsApp, Google Drive sync, biometric integration, SaaS subscription billing, custom domains.
+AWS deployment, live Razorpay (production partner onboarding), live WhatsApp, Google Drive sync, biometric integration, SaaS subscription billing, custom domains, `Undo Services` (scope unverified — Q-02).
+
+## 4. Business decisions applied (2026-12-31)
+
+| Q | Requirement impact |
+|---|---|
+| Q-01 | FR-002: `Register` → Apply for Admission. |
+| Q-02 | FR-009: `Undo Services` removed from scope until verified in Student Management phase. |
+| Q-03 | FR-005 / FR-003: forced password change on first login for all provisioned accounts. |
+| Q-04 | FR-042: full replace restore = School Super Admin request + Platform Admin approval. |
+| Q-05 | FR-022 / FR-050: cheques allocate only after clearance. |
+| Q-06 | FR-032–034: Pass/Fail + %; **FR-053** grading policy configurable per school. |
+| Q-07 | FR-017: **FR-054** new-admission concessions configurable by School Admin, recorded as concession entries. |
+| Q-08 | FR-018: **FR-055** late fee enable/disable, per-day amount, grace days, max cap per school; nothing hardcoded. |
+| Q-09 | **FR-056** mid-session admission fee policy per school: FULL_ANNUAL / REMAINING_MONTHS / PRORATED. |
+| Q-10 | **FR-057** basic contextual Help drawer. |
+| Q-11 | FR-025: Razorpay test mode only. |
+| Q-12 | FR-027: WhatsApp sandbox; production supports school-owned WABA. |
+
+**Delivery:** complete ERP for one pilot school first; multi-school onboarding capability preserved (FR-043–045).

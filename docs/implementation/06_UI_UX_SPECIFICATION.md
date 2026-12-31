@@ -34,7 +34,7 @@ Verified by opening the 27 attached PNGs (`public/assets/aistudio/`).
 | Parent Portal | PARENT/STUDENT | light header, hero due card + children card, stacked sections, mobile-first; **Pay Online** button only when the school enabled test/live payments |
 | Platform Console | PLATFORM_SUPER_ADMIN | schools list, onboarding wizard, status toggle, audit |
 
-*`Register` behaviour pending Q-01; until decided it links to `Apply for Admission`.
+*`Register` redirects to `Apply for Admission` (decided Q-01). `? मदद` opens a basic contextual Help drawer (Q-10).
 
 ## 4. Non-negotiables
 

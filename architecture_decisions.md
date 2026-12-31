@@ -31,3 +31,25 @@ Format: ID — Decision — Context — Consequences. Status: Accepted unless no
 **ADR-014 Credentials encryption.** AES-256-GCM, key from `CREDENTIALS_ENCRYPTION_KEY` (32-byte base64) with `keyVersion` for rotation; secrets never serialized to API responses.
 
 **ADR-015 Local infra.** Docker Compose runs only MongoDB 7 (rs0, single node) and Redis 7 with named volumes, bound to 127.0.0.1. API and client run on host. No AWS/Nginx/SSL now.
+
+---
+
+## Business-driven decisions (recorded 2026-12-31)
+
+**ADR-016 Pilot-school-first delivery.** Build the complete ERP for one pilot school first, while keeping database-per-school (ADR-001) intact. Test suites always include a second school so isolation never regresses. No school-specific code paths; pilot-specific data lives only in that school's DB/settings.
+
+**ADR-017 Authentication policy.** Public `Register` redirects to Apply for Admission (Q-01). All provisioned accounts, including shared class passwords, have `mustChangePassword=true` and cannot use other APIs until the password is changed (Q-03). Help: basic contextual Help drawer (Q-10).
+
+**ADR-018 Configurable fee policies per school (no hardcoded rules).** Tenant `school_settings.feePolicies`:
+- `lateFee: { enabled, perDayPaise, graceDays, maxCapPaise }` — no default ₹10/day; late fee is **disabled** until the school configures it, and a cap is mandatory when enabled (Q-08).
+- `midSessionAdmission: { defaultPolicy: 'FULL_ANNUAL' | 'REMAINING_MONTHS' | 'PRORATED' }` with optional per-fee-head override; PRORATED only for heads where proration is meaningful (Q-09).
+- `newAdmissionConcession`: configured by School Admin per fee head (flat/percentage), applied as `concessions` records linked to invoices + audit log — never as silent price reductions (Q-07).
+Every policy change is audited; invoices store a snapshot of the policy used.
+
+**ADR-019 Cheque allocation on clearance.** Cheque payments are recorded `PENDING_CLEARANCE` with no invoice allocation; clearance allocates FIFO in a transaction and issues the receipt; bounce marks `BOUNCED` with no financial effect on invoices (Q-05).
+
+**ADR-020 Grading policy per school.** Initial: Pass/Fail + percentage. `school_settings.grading` holds pass criteria (per-subject pass marks, overall pass %) and optional grade bands for later use (Q-06).
+
+**ADR-021 Restore approval split.** "Bring back deleted data" — School Super Admin. "Replace everything" — School Super Admin creates a restore request; Platform Super Admin approves; the job runs only after approval with a pre-restore snapshot (Q-04).
+
+**ADR-022 External integrations stay in test/sandbox.** Razorpay TEST MODE only; production Technology Partner onboarding deferred (Q-11). WhatsApp sandbox/test mode; production model = school-owned WhatsApp Business accounts with per-school encrypted credentials (Q-12). `Undo Services` (Q-02) deferred — not implemented until its scope is verified.

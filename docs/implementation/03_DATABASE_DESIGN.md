@@ -28,7 +28,7 @@
 ### B1. System & Auth
 | Collection | Notes | Phase |
 |---|---|---|
-| `school_settings` | singleton: branding (`name`, `logoUrl`, `tagline`, `address`, leadership[], highlights[]), `maxClass`, `upiVpa`, `upiPayeeName`, `lateFee{perDayPaise, capPaise, graceDays}`, `paymentsOnline{enabled:false}`, `receiptPrefix`, `whatsapp{mode:'sandbox', dailyLimit}`, `spreadRemainderPolicy:'FIRST_MONTHS'` | 1 (seed) / 3 |
+| `school_settings` | singleton: branding (`name`, `logoUrl`, `tagline`, `address`, leadership[], highlights[]), `academic{maxClass, sessionStartMonth, timezone}`, `upiVpa`, `upiPayeeName`, `feePolicies{ lateFee{enabled:false, perDayPaise, graceDays, maxCapPaise}, midSessionAdmission{defaultPolicy:'FULL_ANNUAL'|'REMAINING_MONTHS'|'PRORATED', headOverrides[]}, newAdmissionConcessions[{feeHeadId, type:'FLAT'|'PERCENT', value}], spreadRemainderPolicy:'FIRST_MONTHS' }`, `grading{mode:'PASS_FAIL_PERCENT', overallPassPct, gradeBands[]}`, `paymentsOnline{enabled:false}`, `receiptPrefix`, `whatsapp{mode:'sandbox', dailyLimit}` — every change audited (ADR-018/020) | 1 (seed) / 4 / 7 |
 | `users` | `fullName`, `email?`, `phone?` (E.164), `passwordHash` (select:false), `role` (`SCHOOL_SUPER_ADMIN`,`SCHOOL_ADMIN`,`TEACHER`,`PARENT`,`STUDENT`), `mustChangePassword`, `isActive`, `failedLogins`, `lockedUntil`, `linkedStudentIds[]`, `staffId?`, `studentId?`, `lastLoginAt`, `deletedAt` — unique partial `email`, `phone` per DB | 1 (seed) / 2 |
 | `refresh_sessions` | `userId`, `tokenHash`, `familyId`, `expiresAt` (TTL), `revokedAt`, `replacedBy` | 2 |
 | `audit_logs` | immutable; `actorId`, `actorRole`, `action`, `entityType`, `entityId`, `metadata`, `reason`, `ip`, `requestId`, `createdAt` | 1 |
