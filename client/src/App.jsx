@@ -29,6 +29,7 @@ const TeachersPage = named(() => import('@/pages/console/StaffDirectoryPage'), '
 const StaffPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'StaffPage');
 const TransportPage = named(() => import('@/pages/console/TransportPage'), 'TransportPage');
 const FeeSetupPage = named(() => import('@/pages/console/fees/FeeSetupPage'), 'FeeSetupPage');
+const FeeGenerationPage = named(() => import('@/pages/console/fees/FeeGenerationPage'), 'FeeGenerationPage');
 
 /** Console pages that are implemented; every other menu item shows the honest placeholder. */
 const consolePages = {
@@ -43,6 +44,7 @@ const consolePages = {
   students: StudentsPage,
   'recycle-bin': RecycleBinPage,
   'fee-setup': FeeSetupPage,
+  'fee-generation': FeeGenerationPage,
 };
 
 function consolePage(item) {

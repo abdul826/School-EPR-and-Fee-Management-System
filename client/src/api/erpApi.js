@@ -357,6 +357,51 @@ export const erpApi = createApi({
       transformResponse: unwrap,
       invalidatesTags: ['FeeSetup', 'Invoices'],
     }),
+    generateFees: build.mutation({
+      query: (body) => ({ url: '/fees/generate', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: (result, error, arg) => (arg.dryRun === false ? ['Invoices'] : []),
+    }),
+    feeBatches: build.query({
+      query: () => ({ url: '/fees/batches' }),
+      transformResponse: unwrap,
+      providesTags: ['Invoices'],
+    }),
+    undoGeneration: build.mutation({
+      query: ({ id, reason }) => ({ url: `/fees/generate/${id}/undo`, method: 'post', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Invoices'],
+    }),
+    regenerateStudent: build.mutation({
+      query: (body) => ({ url: '/fees/generate/student', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: (result, error, arg) => (arg.dryRun === false ? ['Invoices'] : []),
+    }),
+    studentLedger: build.query({
+      query: ({ studentId, ...params }) => ({ url: `/fees/students/${studentId}/ledger`, params }),
+      transformResponse: unwrap,
+      providesTags: ['Invoices'],
+    }),
+    addExtraCharge: build.mutation({
+      query: (body) => ({ url: '/fees/extra-charges', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Invoices'],
+    }),
+    addConcession: build.mutation({
+      query: ({ invoiceId, ...body }) => ({ url: `/fees/invoices/${invoiceId}/concessions`, method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Invoices'],
+    }),
+    revokeConcession: build.mutation({
+      query: ({ id, reason }) => ({ url: `/fees/concessions/${id}/revoke`, method: 'post', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Invoices'],
+    }),
+    cancelInvoice: build.mutation({
+      query: ({ id, reason }) => ({ url: `/fees/invoices/${id}/cancel`, method: 'post', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Invoices'],
+    }),
   }),
 });
 
@@ -427,4 +472,13 @@ export const {
   useTransportFeeUpdateMutation,
   useFeePoliciesQuery,
   useUpdateFeePoliciesMutation,
+  useGenerateFeesMutation,
+  useFeeBatchesQuery,
+  useUndoGenerationMutation,
+  useRegenerateStudentMutation,
+  useStudentLedgerQuery,
+  useAddExtraChargeMutation,
+  useAddConcessionMutation,
+  useRevokeConcessionMutation,
+  useCancelInvoiceMutation,
 } = erpApi;

@@ -12,6 +12,15 @@ export function splitAnnual(annualPaise, parts = 12) {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** The 12 billing periods ("YYYY-MM") of a session, from its start date. */
+export function sessionPeriods(startDate) {
+  const [year, month] = startDate.split('-').map(Number);
+  return Array.from({ length: 12 }, (_, i) => {
+    const n = year * 12 + (month - 1) + i;
+    return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`;
+  });
+}
+
 /** "2026-04" → "Apr 2026". */
 export function formatPeriod(period) {
   const [year, month] = String(period).split('-');
