@@ -23,6 +23,7 @@ const SettingsPage = named(() => import('@/pages/console/SettingsPage'), 'Settin
 const StudentsPage = named(() => import('@/pages/console/students/StudentsModule'), 'StudentsModule');
 const CertificatePrintPage = named(() => import('@/pages/print/CertificatePrintPage'), 'CertificatePrintPage');
 const RecycleBinPage = named(() => import('@/pages/console/RecycleBinPage'), 'RecycleBinPage');
+const IdCardPrintPage = named(() => import('@/pages/print/IdCardPrintPage'), 'IdCardPrintPage');
 const SubjectsPage = named(() => import('@/pages/console/SubjectsPage'), 'SubjectsPage');
 const TeachersPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'TeachersPage');
 const StaffPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'StaffPage');
@@ -95,6 +96,14 @@ export function AppRoutes() {
             element={
               <RequireAuth roles={STAFF_ROLES}>
                 <CertificatePrintPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/print/id-cards"
+            element={
+              <RequireAuth roles={STAFF_ROLES}>
+                <IdCardPrintPage />
               </RequireAuth>
             }
           />

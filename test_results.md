@@ -267,3 +267,10 @@ Mutation check: disabling the dependent-records check → the blocking test fail
 | `server/tests/recycle.integration.test.js` — delete requires a reason, hidden from list/detail; recycle bin Super Admin only; restore with full history; restore when the admission no. was reused → `ADMISSION_NO_CONFLICT`, then with a new number; teacher reports only own-section students (other section 404), duplicate report 409; office resolves with a note (teacher 403, twice 409); School B isolation | 6 | ✅ |
 | `client/src/recycle.test.jsx` — delete from drawer (reason required, drawer closes); recycle bin restore asks for a new admission no.; teacher My class report to office | 3 | ✅ |
 | **Totals** | **194 server + 76 client** | **all passed** (lint clean) |
+
+## 2026-12-31 — Milestone M3.10 (ID cards)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/idcards.test.jsx` — back-side mirroring per row (odd row padded); ID cards dialog opens the print preview with class + Front + Back; student cards (class–section, session, initials, address on back, `status=ACTIVE&limit=500`); truncation warning for > 500 students; teacher cards front only | 5 | ✅ |
+| **Totals** | **194 server + 81 client** | **all passed** (lint + production build clean) |

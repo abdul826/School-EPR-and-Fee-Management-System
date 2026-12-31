@@ -49,7 +49,7 @@ Scope change: Give Access → Phase 3 (ADR-025).
 | M3.7 Promote Class (preview, retain, pass-out from final class, target section), Undo Services (newest first, blocked by later promotions / changed students / new-session records, reason, exact restore) | Completed | ADR-027 |
 | M3.8 Mark Left (date/reason, optional TC), Undo Left (TC cancelled, never deleted), TC later, Bonafide; numbered immutable certificates with frozen snapshot; A4 print view | Completed | |
 | M3.9 Delete to Recycle Bin (reason), Super Admin restore (new admission no. if reused), teacher "My class" list with Report to office, office resolve | Completed | Restore keeps enrollments/history |
-| M3.10 ID cards | Planned | |
+| M3.10 ID cards: bulk (class/section or whole school ≤500, teachers & staff) and single from drawer; Front only / Front + Back; CR80 cards, 10 per A4, backs mirrored for duplex | Completed | Client-only print view; photo placeholder (initials) until photo upload |
 | M3.11 Phase 3 verification | Planned | |
 
 Phase 2 was merged to `main` via PR #1 (`b674b44`).
