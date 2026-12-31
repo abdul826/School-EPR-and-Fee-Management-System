@@ -62,7 +62,7 @@ function MoveForm({ student, masters, onDone }) {
  * Student details with academic history. `actions(student)` lets later features
  * (access, leaving, certificates, recycle bin) add their buttons.
  */
-export function StudentDetails({ studentId, masters, onEdit, actions }) {
+export function StudentDetails({ studentId, masters, onEdit, actions, onClose }) {
   const user = useSelector(selectUser);
   const isStaff = STAFF_ROLES.includes(user?.role);
   const { data: s, isLoading, isError, error } = useStudentQuery(studentId);
@@ -93,7 +93,7 @@ export function StudentDetails({ studentId, masters, onEdit, actions }) {
                 Change class / roll no.
               </Button>
             )}
-            {actions?.(s)}
+            {actions?.(s, { close: onClose })}
           </div>
         )}
         {moving && <MoveForm student={s} masters={masters} onDone={() => setMoving(false)} />}

@@ -70,8 +70,8 @@ export class BrowserClient {
     return this.send('put', path, body, headers);
   }
 
-  delete(path, headers) {
-    return this.send('delete', path, undefined, headers);
+  delete(path, body, headers) {
+    return this.send('delete', path, body, headers);
   }
 
   async login(identifier, password, prefix = '/api/v1/auth') {

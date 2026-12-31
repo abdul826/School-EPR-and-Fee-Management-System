@@ -22,6 +22,7 @@ const OfficeLoginsPage = named(() => import('@/pages/console/OfficeLoginsPage'),
 const SettingsPage = named(() => import('@/pages/console/SettingsPage'), 'SettingsPage');
 const StudentsPage = named(() => import('@/pages/console/students/StudentsModule'), 'StudentsModule');
 const CertificatePrintPage = named(() => import('@/pages/print/CertificatePrintPage'), 'CertificatePrintPage');
+const RecycleBinPage = named(() => import('@/pages/console/RecycleBinPage'), 'RecycleBinPage');
 const SubjectsPage = named(() => import('@/pages/console/SubjectsPage'), 'SubjectsPage');
 const TeachersPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'TeachersPage');
 const StaffPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'StaffPage');
@@ -38,6 +39,7 @@ const consolePages = {
   staff: StaffPage,
   transport: TransportPage,
   students: StudentsPage,
+  'recycle-bin': RecycleBinPage,
 };
 
 function consolePage(item) {

@@ -6,6 +6,7 @@ import { TransferToolbar } from './TransferTools';
 import { ClassAccessDialog, StudentAccessActions } from './AccessTools';
 import { PromoteDialog, UndoServicesDialog } from './PromotionTools';
 import { LeavingActions } from './LeavingTools';
+import { RecycleActions } from './RecycleTools';
 
 /** Toolbar in the documented order (IMG-04): Import · Export CSV · JSON · Export PDF · Promote Class · Undo Services · Bulk add · Give class access. */
 function Toolbar({ params, masters }) {
@@ -41,10 +42,11 @@ export function StudentsModule() {
   return (
     <StudentsPage
       toolbar={({ params, masters }) => <Toolbar params={params} masters={masters} />}
-      detailActions={(student) => (
+      detailActions={(student, { close }) => (
         <>
           <StudentAccessActions student={student} />
           <LeavingActions student={student} />
+          <RecycleActions student={student} onDeleted={close} />
         </>
       )}
     />

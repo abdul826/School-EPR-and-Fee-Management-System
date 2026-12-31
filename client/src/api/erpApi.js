@@ -16,7 +16,7 @@ const unwrap = (response) => response.data;
 export const erpApi = createApi({
   reducerPath: 'erpApi',
   baseQuery: axiosBaseQuery,
-  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport', 'Students', 'Promotions', 'Certificates'],
+  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport', 'Students', 'Promotions', 'Certificates', 'RecycleBin'],
   endpoints: (build) => ({
     publicSchoolInfo: build.query({
       query: () => ({ url: '/public/school-info' }),
@@ -282,6 +282,31 @@ export const erpApi = createApi({
       transformResponse: unwrap,
       invalidatesTags: ['Certificates'],
     }),
+    deleteStudent: build.mutation({
+      query: ({ id, reason }) => ({ url: `/students/${id}`, method: 'delete', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students', 'RecycleBin'],
+    }),
+    recycleBin: build.query({
+      query: () => ({ url: '/recycle-bin/students' }),
+      transformResponse: unwrap,
+      providesTags: ['RecycleBin'],
+    }),
+    restoreStudent: build.mutation({
+      query: ({ id, admissionNo }) => ({ url: `/recycle-bin/students/${id}/restore`, method: 'post', data: admissionNo ? { admissionNo } : {} }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students', 'RecycleBin'],
+    }),
+    reportStudent: build.mutation({
+      query: ({ id, reason }) => ({ url: `/students/${id}/report`, method: 'post', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
+    resolveReport: build.mutation({
+      query: ({ id, note }) => ({ url: `/students/${id}/report/resolve`, method: 'post', data: { note } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
   }),
 });
 
@@ -337,4 +362,9 @@ export const {
   useCertificatesQuery,
   useCertificateQuery,
   useCancelCertificateMutation,
+  useDeleteStudentMutation,
+  useRecycleBinQuery,
+  useRestoreStudentMutation,
+  useReportStudentMutation,
+  useResolveReportMutation,
 } = erpApi;

@@ -259,3 +259,11 @@ Mutation check: disabling the dependent-records check → the blocking test fail
 | `server/tests/leaving.integration.test.js` — leave validation (reason, no future date, not before admission); mark left + TC `TC/2026-27/0001` with frozen snapshot (class, session, conduct, reason, student details); enrollment closed as LEFT; status filters; second leave / second valid TC 409; certificate content cannot be edited or deleted at the model level; undo left (reason required) restores ACTIVE + ENROLLED and cancels the TC with reason; TC issued later continues numbering; bonafide only for active students, `BC/2026-27/0001`, fetch + cancel once; teacher 403; School B isolation; audited | 7 | ✅ |
 | `client/src/leaving.test.jsx` — Mark left from the drawer (reason required, TC defaults); TC print view from the snapshot with CANCELLED notice | 2 | ✅ |
 | **Totals** | **188 server + 73 client** | **all passed** |
+
+## 2026-12-31 — Milestone M3.9 (Recycle Bin & Report to office)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/recycle.integration.test.js` — delete requires a reason, hidden from list/detail; recycle bin Super Admin only; restore with full history; restore when the admission no. was reused → `ADMISSION_NO_CONFLICT`, then with a new number; teacher reports only own-section students (other section 404), duplicate report 409; office resolves with a note (teacher 403, twice 409); School B isolation | 6 | ✅ |
+| `client/src/recycle.test.jsx` — delete from drawer (reason required, drawer closes); recycle bin restore asks for a new admission no.; teacher My class report to office | 3 | ✅ |
+| **Totals** | **194 server + 76 client** | **all passed** (lint clean) |

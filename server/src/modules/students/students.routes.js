@@ -5,6 +5,7 @@ import { authenticate, requireRole } from '../../middleware/authenticate.js';
 import * as students from './students.service.js';
 import { bulkAddStudents, exportStudents, importStudents } from './studentTransfer.service.js';
 import * as leaving from './leaving.service.js';
+import * as recycle from './recycle.service.js';
 
 /**
  * Students (FR-006…FR-010). Admins read and write; teachers read the students of
@@ -59,6 +60,22 @@ export function studentRoutes(ctx) {
     res.status(201).json({ success: true, data: await leaving.issueBonafide(ctx, req.tenant, req.auth, req.params.id, req.body, meta(req)) })
   );
   router.get('/:id/certificates', staff, async (req, res) => res.json({ success: true, data: await leaving.listCertificates(req.tenant, req.params.id) }));
+  router.delete('/:id', staff, async (req, res) => res.json({ success: true, data: await recycle.moveToRecycleBin(req.tenant, req.auth, req.params.id, req.body, meta(req)) }));
+  router.post('/:id/report', readers, async (req, res) => res.json({ success: true, data: await recycle.reportToOffice(req.tenant, req.auth, req.params.id, req.body, meta(req)) }));
+  router.post('/:id/report/resolve', staff, async (req, res) =>
+    res.json({ success: true, data: await recycle.resolveReport(req.tenant, req.auth, req.params.id, req.body, meta(req)) })
+  );
+  return router;
+}
+
+/** Recycle Bin (FR-012): School Super Admin only (roles matrix). */
+export function recycleBinRoutes(ctx) {
+  const router = Router();
+  router.use(csrfProtection(), authenticate(ctx), requireRole('SCHOOL_SUPER_ADMIN'));
+  router.get('/students', async (req, res) => res.json({ success: true, data: await recycle.listRecycleBin(req.tenant) }));
+  router.post('/students/:id/restore', async (req, res) =>
+    res.json({ success: true, data: await recycle.restoreFromRecycleBin(req.tenant, req.auth, req.params.id, req.body, requestMeta(req)) })
+  );
   return router;
 }
 

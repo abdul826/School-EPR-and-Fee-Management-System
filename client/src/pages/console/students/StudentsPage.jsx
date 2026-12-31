@@ -299,7 +299,7 @@ export function StudentsPage({ toolbar, detailActions, rowBadges } = {}) {
       )}
       <Sheet open={Boolean(viewing)} onOpenChange={(o) => !o && setViewing(null)}>
         <SheetContent side="right" className="sm:max-w-lg" closeLabel="Close student">
-          {viewing && <StudentDetails studentId={viewing} masters={masters} onEdit={(s) => setForm({ student: s })} actions={detailActions} />}
+          {viewing && <StudentDetails studentId={viewing} masters={masters} onEdit={(s) => setForm({ student: s })} actions={detailActions} onClose={() => setViewing(null)} />}
         </SheetContent>
       </Sheet>
       <RollNumbersDialog open={rollDialog} onClose={() => setRollDialog(false)} masters={masters} />

@@ -17,7 +17,7 @@ import { settingsRoutes } from './modules/settings/settings.routes.js';
 import { academicRoutes } from './modules/academics/academics.routes.js';
 import { staffRoutes } from './modules/staff/staff.routes.js';
 import { transportRouter } from './modules/transport/transport.js';
-import { certificateRoutes, studentRoutes } from './modules/students/students.routes.js';
+import { certificateRoutes, recycleBinRoutes, studentRoutes } from './modules/students/students.routes.js';
 import { accessRoutes } from './modules/access/access.routes.js';
 import { promotionRoutes } from './modules/students/promotion.routes.js';
 
@@ -97,6 +97,7 @@ export function createApp(ctx) {
   tenantScoped.use('/access', accessRoutes(ctx));
   tenantScoped.use('/promotions', promotionRoutes(ctx));
   tenantScoped.use('/certificates', certificateRoutes(ctx));
+  tenantScoped.use('/recycle-bin', recycleBinRoutes(ctx));
   tenantScoped.use(academicRoutes(ctx));
   tenantScoped.use('/settings', settingsRoutes(ctx));
   api.use(tenantScoped);
