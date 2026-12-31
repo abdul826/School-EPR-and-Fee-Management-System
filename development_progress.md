@@ -23,7 +23,7 @@ Roadmap: `docs/implementation/07_DEVELOPMENT_ROADMAP.md`. Test evidence: `test_r
 
 **Phase 1 status: Completed.**
 
-## Phase 2 — Authentication, platform console, public site — **Completed** (branch `phase-2/auth`, not yet merged/pushed)
+## Phase 2 — Authentication, platform console, public site — **Completed** (merged to `main` via PR #1)
 | Milestone | Status | Notes |
 |---|---|---|
 | M2.1 School auth core (JWT + rotating refresh, cookies, CSRF, rate limit, lockout, guards, forced password change, audit) | Completed | 61 server tests; ADR-023/024 |
@@ -37,7 +37,28 @@ Roadmap: `docs/implementation/07_DEVELOPMENT_ROADMAP.md`. Test evidence: `test_r
 
 Scope change: Give Access → Phase 3 (ADR-025).
 
-## Phase 3–9 — Planned
+## Phase 3 — Masters & student lifecycle — **Completed** (branch `phase-3/students`, not yet pushed)
+| Milestone | Status | Notes |
+|---|---|---|
+| M3.1 Academic masters (sessions with one current, classes with promotion order, sections, subjects, final class + session start month) | Completed | 124 server + 58 client tests; Settings → Academic setup, Subjects page |
+| M3.2 Teachers & staff directory (auto employee codes, salary in paise), teacher Give Access (one-time password, login follows staff record, revoke), class teacher per section | Completed | 131 server + 60 client tests |
+| M3.3 Transport masters (buses with driver details, stoppages with bus + default monthly fee, modes of transport as a master list) | Completed | Transport page |
+| M3.4 Students + per-year enrollments (history), generated/editable admission numbers (Q-13), 3-row filters + gender summary, teacher scope (class teacher), edit (guardian phone change unlinks parent login), section move, roll numbers, approved application → student | Completed | 150 server + 64 client tests |
+| M3.5 Import (CSV/JSON, check-then-import, all-or-nothing, ≤1000 rows), export CSV/JSON (same columns → round-trip) and PDF (Boys/Girls/Total), bulk add | Completed | 161 server + 67 client tests; PDFKit 0.21 |
+| M3.6 Give Access: class (common password or per-family one-time passwords) and individual, one parent login per guardian mobile with all siblings (Q-14), reset / revoke, staff-mobile clash skipped | Completed | Passwords hashed before the transaction |
+| M3.7 Promote Class (preview, retain, pass-out from final class, target section), Undo Services (newest first, blocked by later promotions / changed students / new-session records, reason, exact restore) | Completed | ADR-027 |
+| M3.8 Mark Left (date/reason, optional TC), Undo Left (TC cancelled, never deleted), TC later, Bonafide; numbered immutable certificates with frozen snapshot; A4 print view | Completed | |
+| M3.9 Delete to Recycle Bin (reason), Super Admin restore (new admission no. if reused), teacher "My class" list with Report to office, office resolve | Completed | Restore keeps enrollments/history |
+| M3.10 ID cards: bulk (class/section or whole school ≤500, teachers & staff) and single from drawer; Front only / Front + Back; CR80 cards, 10 per A4, backs mirrored for duplex | Completed | Client-only print view; photo placeholder (initials) until photo upload |
+| M3.11 Phase 3 verification (authorization matrix +22 endpoints × 9 callers, independent code review → 5 fixes, mutation checks, browser E2E on demo-school, tenant index sync, docs) | Completed | 220 server + 81 client tests |
+
+**Phase 3 status: Completed** (local commits on `phase-3/students`; push + PR after owner approval).
+
+Code-review fixes (M3.11): cancelling a TC frees the TC slot so a corrected TC can be issued (and two concurrent TC requests can no longer both succeed); "Update roll numbers" keeps roll numbers of left/promoted enrollments as history and skips them; teachers are limited to the current session in the student list; generated admission numbers see numbers given earlier in the same import.
+
+Phase 2 was merged to `main` via PR #1 (`b674b44`).
+
+## Phase 4–9 — Planned
 See roadmap. Phase 10 (AWS deployment) — Deferred.
 
 ## Business decisions — **Recorded 2026-12-31**
@@ -56,8 +77,10 @@ All 12 decisions recorded (roadmap §"Business Decisions", PRD §4, ADR-016…02
 - shadcn/ui components are hand-adapted with `forwardRef` for React 18 (upstream templates assume React 19 ref-as-prop).
 - Tenant directory cache is per-process (≤30s staleness across instances); Redis pub/sub invalidation planned with multi-instance deployment.
 - All tenant DBs share one MongoDB user; per-tenant DB users are an optional later hardening.
-- Phase 2 commits are local on `phase-2/auth`; push / merge to `main` awaits owner approval.
-- Dashboard shows only admission figures; student/fee KPIs arrive with Phases 3–5.
+- Work happens on feature branches; merges to `main` go through a GitHub pull request after owner review.
+- Dashboard shows only admission figures; student KPIs on the dashboard and fee KPIs arrive with Phases 4–5.
+- Student/staff photos are not uploaded yet (needs secure file storage); ID cards show initials in the photo box.
+- Teacher portal shows only "My class" (class teacher's students + Report to office); the full portal is Phase 7.
 - No self-service *forgot password* (staff reset via Office Logins; owner via platform support). Email/SMS reset needs a messaging provider (Phase 8).
 - Logo is a https URL; file upload arrives with secure file storage.
 - Teacher / Parent portals are placeholders until Phase 7; their logins are provisioned by Give Access in Phase 3.

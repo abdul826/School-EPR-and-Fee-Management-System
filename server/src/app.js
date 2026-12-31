@@ -14,6 +14,12 @@ import { officeLoginRoutes } from './modules/officeLogins/officeLogins.routes.js
 import { publicRoutes } from './modules/public/public.routes.js';
 import { admissionRoutes } from './modules/admissions/admissions.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
+import { academicRoutes } from './modules/academics/academics.routes.js';
+import { staffRoutes } from './modules/staff/staff.routes.js';
+import { transportRouter } from './modules/transport/transport.js';
+import { certificateRoutes, recycleBinRoutes, studentRoutes } from './modules/students/students.routes.js';
+import { accessRoutes } from './modules/access/access.routes.js';
+import { promotionRoutes } from './modules/students/promotion.routes.js';
 
 /** Allows configured origins plus `<base>` / `<slug>.<base>` (https only in production). */
 export function buildOriginChecker({ origins, baseDomain, isProduction }) {
@@ -85,6 +91,14 @@ export function createApp(ctx) {
   tenantScoped.use('/office-logins', officeLoginRoutes(ctx));
   tenantScoped.use('/public', publicRoutes(ctx));
   tenantScoped.use('/admissions', admissionRoutes(ctx));
+  tenantScoped.use('/staff', staffRoutes(ctx));
+  tenantScoped.use('/transport', transportRouter(ctx));
+  tenantScoped.use('/students', studentRoutes(ctx));
+  tenantScoped.use('/access', accessRoutes(ctx));
+  tenantScoped.use('/promotions', promotionRoutes(ctx));
+  tenantScoped.use('/certificates', certificateRoutes(ctx));
+  tenantScoped.use('/recycle-bin', recycleBinRoutes(ctx));
+  tenantScoped.use(academicRoutes(ctx));
   tenantScoped.use('/settings', settingsRoutes(ctx));
   api.use(tenantScoped);
 

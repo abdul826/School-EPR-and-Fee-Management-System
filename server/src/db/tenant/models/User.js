@@ -25,6 +25,9 @@ export const userSchema = new mongoose.Schema(
     failedLogins: { type: Number, default: 0 },
     lockedUntil: Date,
     lastLoginAt: Date,
+    // TEACHER → staff record; PARENT → every child linked to this guardian phone (Q-14).
+    staffId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    linkedStudentIds: { type: [mongoose.Schema.Types.ObjectId], default: [] },
     deletedAt: { type: Date, default: null },
   },
   { timestamps: true, collection: 'users' }

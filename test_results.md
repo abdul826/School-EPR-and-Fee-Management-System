@@ -190,3 +190,97 @@ Build: ✅ Platform console is a separate lazy chunk (`PlatformApp` 7.4 kB) — 
 
 ### Also fixed in this milestone
 - **Settings round-trip (found by the matrix test setup):** `GET /settings/branding` returns `null` for empty fields, which `PUT` rejected. Optional fields now accept `null`.
+## 2026-12-31 — Milestone M3.1 (Academic masters) — branch `phase-3/students`
+
+Baseline: PR #1 merged to `main` (`b674b44`); `npm test` on merged main → 111 + 54 passed.
+**Command:** `npm test` (root), `npx vite build`.
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/academics.integration.test.js` — session dates from start month (incl. leap year, January start); first session auto-current, switching keeps exactly one current + audit; duplicate / overlapping (after start-month change) / out-of-range sessions rejected; bulk classes in order with shared sections; later classes appended; case/space-insensitive duplicates (409) and duplicates inside one request (400, nothing written); section add/rename/deactivate with per-class uniqueness; reorder requires every class once; final class cannot be deactivated; subjects create/edit/clear code/deactivate with unique name and code; teacher 403 / anonymous 401; academic settings Super-Admin-only and validated; School B cannot see or change School A's classes/sections or point its final class at them; unknown routes still 404; every change audited | 13 | ✅ Pass |
+| `client/src/academics.test.jsx` — first session + classes with sections + final class saved (exact payloads); move-up reorder and make-current; server conflict message; rules read-only for School Admin; Subjects add / duplicate error / edit / deactivate | 4 | ✅ Pass |
+| **Totals** | **124 server + 58 client = 182** | **182 passed** |
+
+Live check (demo-school): session 2026-27 (current), 13 classes Nursery → Class 10 each with sections A, B, final class = Class 10, subjects English/Hindi/Mathematics. `tenant:sync-indexes` created the new collections in all 3 local school DBs.
+## 2026-12-31 — Milestone M3.2 (Teachers & staff)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/staff.integration.test.js` — auto `EMP-0001` codes, custom codes unique (case-insensitive), validation (type, phone, paise integer, real date); type filter, regex-safe search, edit + clear optional field; teacher Give Access → one-time password → phone login with `mustChangePassword`, `users.staffId` link, changing the staff mobile moves the login, re-issuing ends old sessions; refused for non-teaching / no contact / mobile used by another login; cannot drop the last contact or switch to non-teaching while a login is active; deactivating ends sessions immediately; revoke; class teacher must be an active teacher; admins only; School B cannot read or grant School A staff | 7 | ✅ |
+| `client/src/staff.test.jsx` — add teacher (₹35,000.50 → 3500050 paise), Give Access one-time password, login badges; client validation | 2 | ✅ |
+| **Totals** | **131 server + 60 client** | **all passed** |
+## 2026-12-31 — Milestone M3.3 (Transport masters)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/transport.integration.test.js` — buses (registration upper-cased, driver mobile normalised, capacity bounds, duplicate name 409, clearing optional fields); stoppages linked only to active buses, fee as non-negative integer paise, unlinking; modes as master list (duplicate 409, sorted); admin-only; School B isolation | 4 | ✅ |
+| `client/src/transport.test.jsx` — add bus, invalid fee message, stoppage with ₹800 → 80000 paise and bus link | 1 | ✅ |
+
+Decision: the demo says modes of transport are *added* in the master, so modes are a per-school list (not a hard-coded enum as in `docs/07`).
+## 2026-12-31 — Milestone M3.4 (Students & enrollments)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/students.integration.test.js` — create with first enrollment in the current session; generated `ADM-2026-0001` (short-code / configured prefix `APS`), manual numbers unique case-insensitively, generator skips manually taken numbers; validation incl. class–section pairing and other-school section ids; transport references + fee defaulted from stoppage; `NO_CURRENT_SESSION`; list ordered by class/section/roll with Boys/Girls summary; filters class, gender, category, sub-category, transport, name/guardian/phone/full-name/admission-no search, regex-safe, new/old admissions; pagination; teacher sees only own section (list, detail 404, writes 403); edit + clear fields, audited admission-number change, duplicate 409, required guardian fields; section move + per-section unique roll number 409; class without that section 400; alphabetical roll numbers 1..n; academic history; approved application → student once (pre-filled name split, DOB, guardian), not before approval, not twice; School B cannot read/change School A students | 15 | ✅ |
+| `client/src/students.test.jsx` — list + summary, filter params, details drawer with history; add-student validation, server field error mapping, payload (₹1500.50 → 150050 paise, no admission no. when empty); teachers kept out of the console | 3 | ✅ |
+| **Totals** | **150 server + 64 client** | **all passed** |
+## 2026-12-31 — Milestone M3.5 (Import / export / bulk add)
+
+New server dependency: `pdfkit@0.21.0` (mandated stack; ESM import smoke-tested).
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/studentTransfer.integration.test.js` — CSV parser (quotes, escaped quotes, CRLF, BOM, unterminated quote) and formula-injection neutralisation on export; import reports every row problem (duplicate in file, unknown class/section, invalid date/phone/dues) with CSV line numbers and writes nothing; dry run then import in one transaction with normalisation (`F`→FEMALE, `gen`→GENERAL, DD/MM/YYYY dates, rupees→paise, class/section names case-insensitive); duplicates against existing admission/roll numbers; own JSON export re-imports; malformed JSON/CSV 400; >1000 rows 400; bulk add to a section; CSV export headers/filters/filename; PDF export starts with `%PDF-`; export audited; teacher 403; other school sees nothing | 11 | ✅ |
+| `client/src/studentTransfer.test.jsx` — check → errors → clean check → import (dryRun true/true/false, file content sent); export with current filters; bulk add payload | 3 | ✅ |
+
+Fixed: client tests could time out on the first lazy-loaded page compile (flaky) → Testing Library `asyncUtilTimeout` 3 s.
+Decision: transport details are not part of import (set per student after import); documented in the import dialog columns.
+## 2026-12-31 — Milestone M3.6 (Give Access — parents)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/access.integration.test.js` — weak common password (`@class1`) rejected; one PARENT login per guardian mobile, `mustChangePassword`, parent blocked from staff APIs; sibling in another class linked to the same login without changing its password; repeat grant idempotent; per-family one-time passwords; mobile owned by a teacher login skipped with reason; single grant + second grant 409; reset ends sessions for all siblings; revoke one child keeps the login, last child disables it and ends sessions; re-grant re-activates with a new password (no duplicate user); guardian mobile change unlinks + disables; teacher 403; School B cannot grant for School A; same mobile independent in another school; audited | 10 | ✅ |
+| `client/src/access.test.jsx` — weak common password stopped client-side; individual mode shows printable credentials; Give access from the drawer shows the one-time password | 2 | ✅ |
+
+Decision recorded: the demo's `@class1` style password is not accepted; the common password follows the same policy as every account (≥10 chars, letters + digits) and must be changed at first sign-in (Q-03, H-03).
+## 2026-12-31 — Milestone M3.7 (Promotion & Undo Services)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/promotion.integration.test.js` — preview (students by roll, next class, same-name target section; target session must be later); promote with one retained (new enrollments, old ones PROMOTED/RETAINED, history kept, `isNewAdmission` false next year); second promotion of the same students 409; retained id outside section 400; final class → PASSED_OUT; `NO_NEXT_CLASS` without a final class; explicit target section when no same-name section; undo requires a reason; undo blocked (`UNDO_BLOCKED`) by a new-session record in a collection with `enrollmentId`; undo blocked by a later promotion until that one is undone; exact undo (back to ENROLLED with original roll numbers, new-year enrollments removed), only once; pass-out undo restores ACTIVE; audited; teacher 403; School B isolation | 10 | ✅ |
+| `client/src/promotion.test.jsx` — Promote Class modal (final class shown, preview, retain checkbox, exact payload); Undo Services list, reason required, blocked reasons listed, retry | 2 | ✅ |
+| **Totals** | **181 server + 71 client** | **all passed** |
+
+Mutation check: disabling the dependent-records check → the blocking test failed ✅ (restored).
+## 2026-12-31 — Milestone M3.8 (Leaving, TC & Bonafide)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/leaving.integration.test.js` — leave validation (reason, no future date, not before admission); mark left + TC `TC/2026-27/0001` with frozen snapshot (class, session, conduct, reason, student details); enrollment closed as LEFT; status filters; second leave / second valid TC 409; certificate content cannot be edited or deleted at the model level; undo left (reason required) restores ACTIVE + ENROLLED and cancels the TC with reason; TC issued later continues numbering; bonafide only for active students, `BC/2026-27/0001`, fetch + cancel once; teacher 403; School B isolation; audited | 7 | ✅ |
+| `client/src/leaving.test.jsx` — Mark left from the drawer (reason required, TC defaults); TC print view from the snapshot with CANCELLED notice | 2 | ✅ |
+| **Totals** | **188 server + 73 client** | **all passed** |
+
+## 2026-12-31 — Milestone M3.9 (Recycle Bin & Report to office)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/recycle.integration.test.js` — delete requires a reason, hidden from list/detail; recycle bin Super Admin only; restore with full history; restore when the admission no. was reused → `ADMISSION_NO_CONFLICT`, then with a new number; teacher reports only own-section students (other section 404), duplicate report 409; office resolves with a note (teacher 403, twice 409); School B isolation | 6 | ✅ |
+| `client/src/recycle.test.jsx` — delete from drawer (reason required, drawer closes); recycle bin restore asks for a new admission no.; teacher My class report to office | 3 | ✅ |
+| **Totals** | **194 server + 76 client** | **all passed** (lint clean) |
+
+## 2026-12-31 — Milestone M3.10 (ID cards)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/idcards.test.jsx` — back-side mirroring per row (odd row padded); ID cards dialog opens the print preview with class + Front + Back; student cards (class–section, session, initials, address on back, `status=ACTIVE&limit=500`); truncation warning for > 500 students; teacher cards front only | 5 | ✅ |
+| **Totals** | **194 server + 81 client** | **all passed** (lint + production build clean) |
+
+## 2026-12-31 — Milestone M3.11 (Phase 3 verification)
+
+| Check | Tests | Result |
+|---|---|---|
+| `server/tests/authz-matrix.integration.test.js` — Phase 3 matrix: 22 endpoints (masters, staff, transport, students, import/export, enrollment, leave, delete, report/resolve, give access, promotions/undo, certificates, recycle bin) × 9 callers (anonymous, pending password, super admin, admin, teacher, parent, student, other school's cookies, platform token) | +22 (33 total) | ✅ |
+| Code-review fixes — `leaving`: corrected TC after cancelling + two concurrent TC requests → exactly one 201 / one 409; `students`: renumbering keeps a left student's roll number and skips it; teacher asking for another session still gets the current one; `studentTransfer`: generated admission number skips one given earlier in the same file | +4 | ✅ |
+| Mutation checks — removing the TC slot claim → TC test failed; reading admission numbers outside the transaction → import test failed (both restored) | — | ✅ |
+| Browser E2E on demo-school (`npm run tenant:sync-indexes -w server` first): CSV import of 5 students (`DPS-2026-0001…0005`), Students toolbar incl. ID cards, ID cards print preview (front + mirrored back with real branding), delete from drawer with reason → drawer closes → Recycle Bin → Restore | — | ✅ |
+| **Totals** | **220 server + 81 client** | **all passed** (lint clean) |

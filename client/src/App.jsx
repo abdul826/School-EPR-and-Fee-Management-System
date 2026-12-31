@@ -20,6 +20,14 @@ const DashboardPage = named(() => import('@/pages/console/DashboardPage'), 'Dash
 const AdmissionsPage = named(() => import('@/pages/console/AdmissionsPage'), 'AdmissionsPage');
 const OfficeLoginsPage = named(() => import('@/pages/console/OfficeLoginsPage'), 'OfficeLoginsPage');
 const SettingsPage = named(() => import('@/pages/console/SettingsPage'), 'SettingsPage');
+const StudentsPage = named(() => import('@/pages/console/students/StudentsModule'), 'StudentsModule');
+const CertificatePrintPage = named(() => import('@/pages/print/CertificatePrintPage'), 'CertificatePrintPage');
+const RecycleBinPage = named(() => import('@/pages/console/RecycleBinPage'), 'RecycleBinPage');
+const IdCardPrintPage = named(() => import('@/pages/print/IdCardPrintPage'), 'IdCardPrintPage');
+const SubjectsPage = named(() => import('@/pages/console/SubjectsPage'), 'SubjectsPage');
+const TeachersPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'TeachersPage');
+const StaffPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'StaffPage');
+const TransportPage = named(() => import('@/pages/console/TransportPage'), 'TransportPage');
 
 /** Console pages that are implemented; every other menu item shows the honest placeholder. */
 const consolePages = {
@@ -27,6 +35,12 @@ const consolePages = {
   admissions: AdmissionsPage,
   'office-logins': OfficeLoginsPage,
   settings: SettingsPage,
+  subjects: SubjectsPage,
+  teachers: TeachersPage,
+  staff: StaffPage,
+  transport: TransportPage,
+  students: StudentsPage,
+  'recycle-bin': RecycleBinPage,
 };
 
 function consolePage(item) {
@@ -77,6 +91,22 @@ export function AppRoutes() {
               <Route key={item.key} path={item.path} element={<Suspense fallback={loading}>{consolePage(item)}</Suspense>} />
             ))}
           </Route>
+          <Route
+            path="/print/certificate/:id"
+            element={
+              <RequireAuth roles={STAFF_ROLES}>
+                <CertificatePrintPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/print/id-cards"
+            element={
+              <RequireAuth roles={STAFF_ROLES}>
+                <IdCardPrintPage />
+              </RequireAuth>
+            }
+          />
           <Route
             path="/teacher"
             element={

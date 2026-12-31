@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Inbox, Search } from 'lucide-react';
-import { useAdmissionsQuery, useUpdateAdmissionMutation } from '@/api/erpApi';
+import { useAdmissionsQuery, useClassesQuery, useConvertApplicationMutation, useUpdateAdmissionMutation } from '@/api/erpApi';
 import { Button } from '@/components/ui/button';
-import { Input, Textarea } from '@/components/ui/input';
+import { Input, Select, Textarea } from '@/components/ui/input';
+import { ClassSectionFields } from '@/pages/console/students/shared';
 import { Alert, FormField, Spinner } from '@/components/ui/form';
 import { Badge, EmptyState, PageHeader, formatDate, formatDateTime } from '@/components/ui/misc';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -24,6 +25,50 @@ const GENDER = { MALE: 'Male', FEMALE: 'Female', OTHER: 'Other' };
 
 function StatusBadge({ status }) {
   return <Badge tone={STATUS[status]?.tone}>{STATUS[status]?.label ?? status}</Badge>;
+}
+
+/** Approved application → student record in the chosen class/section of the current session. */
+function ConvertSection({ application }) {
+  const { data: classes = [] } = useClassesQuery();
+  const [convert, { isLoading }] = useConvertApplicationMutation();
+  const [value, setValue] = useState({ classId: '', sectionId: '' });
+  const [gender, setGender] = useState(application.gender ?? '');
+  const [error, setError] = useState(null);
+  const [done, setDone] = useState(null);
+
+  if (application.studentId || done) {
+    return <Alert tone="success">Converted to a student record{done ? ` (admission no. ${done.admissionNo})` : ''}. Find it on the Students page.</Alert>;
+  }
+  const submit = async () => {
+    setError(null);
+    try {
+      setDone(await convert({ id: application.id, ...value, ...(gender ? { gender } : {}) }).unwrap());
+    } catch (err) {
+      setError(err.details?.[0]?.message ?? err.message);
+    }
+  };
+  return (
+    <section className="space-y-3" aria-labelledby="convert-title">
+      <h3 id="convert-title" className="text-sm font-semibold">
+        Admit as student
+      </h3>
+      {error && <Alert>{error}</Alert>}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <ClassSectionFields classes={classes} classId={value.classId} sectionId={value.sectionId} onChange={setValue} />
+        <FormField label="Gender" required>
+          <Select value={gender} onChange={(e) => setGender(e.target.value)}>
+            <option value="">Choose</option>
+            <option value="MALE">Male</option>
+            <option value="FEMALE">Female</option>
+            <option value="OTHER">Other</option>
+          </Select>
+        </FormField>
+      </div>
+      <Button disabled={!value.sectionId || !gender || isLoading} onClick={submit}>
+        Create student record
+      </Button>
+    </section>
+  );
 }
 
 function ApplicationDetail({ application, onClose }) {
@@ -110,7 +155,7 @@ function ApplicationDetail({ application, onClose }) {
             </div>
           </section>
         ) : (
-          <p className="text-sm text-muted-foreground">Approved applications are converted to student records in the Students module (Phase 3).</p>
+          <ConvertSection application={application} />
         )}
       </div>
     </>

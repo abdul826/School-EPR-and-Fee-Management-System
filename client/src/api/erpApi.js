@@ -16,7 +16,7 @@ const unwrap = (response) => response.data;
 export const erpApi = createApi({
   reducerPath: 'erpApi',
   baseQuery: axiosBaseQuery,
-  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding'],
+  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport', 'Students', 'Promotions', 'Certificates', 'RecycleBin'],
   endpoints: (build) => ({
     publicSchoolInfo: build.query({
       query: () => ({ url: '/public/school-info' }),
@@ -70,6 +70,243 @@ export const erpApi = createApi({
       transformResponse: unwrap,
       invalidatesTags: ['Branding', 'PublicInfo'],
     }),
+
+    academicYears: build.query({
+      query: () => ({ url: '/academic-years' }),
+      transformResponse: unwrap,
+      providesTags: ['AcademicYears'],
+    }),
+    createAcademicYear: build.mutation({
+      query: (body) => ({ url: '/academic-years', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['AcademicYears'],
+    }),
+    makeAcademicYearCurrent: build.mutation({
+      query: (id) => ({ url: `/academic-years/${id}/make-current`, method: 'post', data: {} }),
+      transformResponse: unwrap,
+      invalidatesTags: ['AcademicYears'],
+    }),
+    classes: build.query({
+      query: ({ includeInactive = false } = {}) => ({ url: '/classes', params: includeInactive ? { includeInactive: 'true' } : undefined }),
+      transformResponse: unwrap,
+      providesTags: ['Classes'],
+    }),
+    createClasses: build.mutation({
+      query: (body) => ({ url: '/classes', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Classes'],
+    }),
+    updateClass: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/classes/${id}`, method: 'patch', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Classes'],
+    }),
+    reorderClasses: build.mutation({
+      query: (classIds) => ({ url: '/classes/order', method: 'put', data: { classIds } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Classes'],
+    }),
+    createSection: build.mutation({
+      query: ({ classId, name }) => ({ url: `/classes/${classId}/sections`, method: 'post', data: { name } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Classes'],
+    }),
+    updateSection: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/sections/${id}`, method: 'patch', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Classes'],
+    }),
+    subjects: build.query({
+      query: () => ({ url: '/subjects', params: { includeInactive: 'true' } }),
+      transformResponse: unwrap,
+      providesTags: ['Subjects'],
+    }),
+    createSubject: build.mutation({
+      query: (body) => ({ url: '/subjects', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Subjects'],
+    }),
+    updateSubject: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/subjects/${id}`, method: 'patch', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Subjects'],
+    }),
+    academicSettings: build.query({
+      query: () => ({ url: '/settings/academic' }),
+      transformResponse: unwrap,
+      providesTags: ['AcademicSettings'],
+    }),
+    updateAcademicSettings: build.mutation({
+      query: (body) => ({ url: '/settings/academic', method: 'put', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['AcademicSettings'],
+    }),
+
+    staff: build.query({
+      query: (params) => ({ url: '/staff', params }),
+      transformResponse: unwrap,
+      providesTags: ['Staff'],
+    }),
+    createStaff: build.mutation({
+      query: (body) => ({ url: '/staff', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Staff'],
+    }),
+    updateStaff: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/staff/${id}`, method: 'patch', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Staff'],
+    }),
+    grantTeacherAccess: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/staff/${id}/access`, method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Staff'],
+    }),
+    revokeTeacherAccess: build.mutation({
+      query: (id) => ({ url: `/staff/${id}/access`, method: 'delete' }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Staff'],
+    }),
+
+    transportList: build.query({
+      query: ({ kind, includeInactive = false }) => ({ url: `/transport/${kind}`, params: includeInactive ? { includeInactive: 'true' } : undefined }),
+      transformResponse: unwrap,
+      providesTags: (_r, _e, { kind }) => [{ type: 'Transport', id: kind }],
+    }),
+    createTransport: build.mutation({
+      query: ({ kind, ...body }) => ({ url: `/transport/${kind}`, method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: (_r, _e, { kind }) => [{ type: 'Transport', id: kind }],
+    }),
+    updateTransport: build.mutation({
+      query: ({ kind, id, ...body }) => ({ url: `/transport/${kind}/${id}`, method: 'patch', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: (_r, _e, { kind }) => [{ type: 'Transport', id: kind }],
+    }),
+
+    students: build.query({
+      query: (params) => ({ url: '/students', params }),
+      transformResponse: (response) => ({ items: response.data, meta: response.meta }),
+      providesTags: ['Students'],
+    }),
+    student: build.query({
+      query: (id) => ({ url: `/students/${id}` }),
+      transformResponse: unwrap,
+      providesTags: ['Students'],
+    }),
+    createStudent: build.mutation({
+      query: (body) => ({ url: '/students', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
+    updateStudent: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/students/${id}`, method: 'patch', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
+    updateEnrollment: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/students/${id}/enrollment`, method: 'patch', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
+    assignRollNumbers: build.mutation({
+      query: (body) => ({ url: '/students/roll-numbers', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
+    convertApplication: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/admissions/${id}/convert`, method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students', 'Admissions'],
+    }),
+    importStudents: build.mutation({
+      query: (body) => ({ url: '/students/import', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: (result) => (result?.imported ? ['Students'] : []),
+    }),
+    bulkAddStudents: build.mutation({
+      query: (body) => ({ url: '/students/bulk', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: (result) => (result?.imported ? ['Students'] : []),
+    }),
+    grantClassAccess: build.mutation({
+      query: (body) => ({ url: '/access/students/bulk', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
+    studentAccess: build.mutation({
+      query: ({ id, action }) =>
+        action === 'revoke'
+          ? { url: `/access/students/${id}`, method: 'delete' }
+          : { url: action === 'reset' ? `/access/students/${id}/reset-password` : `/access/students/${id}`, method: 'post', data: {} },
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
+    promotionPreview: build.query({
+      query: (params) => ({ url: '/promotions/preview', params }),
+      transformResponse: unwrap,
+      providesTags: ['Students'],
+    }),
+    promotions: build.query({
+      query: () => ({ url: '/promotions' }),
+      transformResponse: unwrap,
+      providesTags: ['Promotions'],
+    }),
+    runPromotion: build.mutation({
+      query: (body) => ({ url: '/promotions', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students', 'Promotions'],
+    }),
+    undoPromotion: build.mutation({
+      query: ({ id, reason }) => ({ url: `/promotions/${id}/undo`, method: 'post', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students', 'Promotions'],
+    }),
+    studentAction: build.mutation({
+      query: ({ id, action, ...body }) => ({ url: `/students/${id}/${action}`, method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students', 'Certificates'],
+    }),
+    certificates: build.query({
+      query: (studentId) => ({ url: `/students/${studentId}/certificates` }),
+      transformResponse: unwrap,
+      providesTags: ['Certificates'],
+    }),
+    certificate: build.query({
+      query: (id) => ({ url: `/certificates/${id}` }),
+      transformResponse: unwrap,
+      providesTags: ['Certificates'],
+    }),
+    cancelCertificate: build.mutation({
+      query: ({ id, reason }) => ({ url: `/certificates/${id}/cancel`, method: 'post', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Certificates', 'Students'],
+    }),
+    deleteStudent: build.mutation({
+      query: ({ id, reason }) => ({ url: `/students/${id}`, method: 'delete', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students', 'RecycleBin'],
+    }),
+    recycleBin: build.query({
+      query: () => ({ url: '/recycle-bin/students' }),
+      transformResponse: unwrap,
+      providesTags: ['RecycleBin'],
+    }),
+    restoreStudent: build.mutation({
+      query: ({ id, admissionNo }) => ({ url: `/recycle-bin/students/${id}/restore`, method: 'post', data: admissionNo ? { admissionNo } : {} }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students', 'RecycleBin'],
+    }),
+    reportStudent: build.mutation({
+      query: ({ id, reason }) => ({ url: `/students/${id}/report`, method: 'post', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
+    resolveReport: build.mutation({
+      query: ({ id, note }) => ({ url: `/students/${id}/report/resolve`, method: 'post', data: { note } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
   }),
 });
 
@@ -84,4 +321,50 @@ export const {
   useResetOfficeLoginPasswordMutation,
   useBrandingSettingsQuery,
   useUpdateBrandingSettingsMutation,
+  useAcademicYearsQuery,
+  useCreateAcademicYearMutation,
+  useMakeAcademicYearCurrentMutation,
+  useClassesQuery,
+  useCreateClassesMutation,
+  useUpdateClassMutation,
+  useReorderClassesMutation,
+  useCreateSectionMutation,
+  useUpdateSectionMutation,
+  useSubjectsQuery,
+  useCreateSubjectMutation,
+  useUpdateSubjectMutation,
+  useAcademicSettingsQuery,
+  useUpdateAcademicSettingsMutation,
+  useStaffQuery,
+  useCreateStaffMutation,
+  useUpdateStaffMutation,
+  useGrantTeacherAccessMutation,
+  useRevokeTeacherAccessMutation,
+  useTransportListQuery,
+  useCreateTransportMutation,
+  useUpdateTransportMutation,
+  useStudentsQuery,
+  useStudentQuery,
+  useCreateStudentMutation,
+  useUpdateStudentMutation,
+  useUpdateEnrollmentMutation,
+  useAssignRollNumbersMutation,
+  useConvertApplicationMutation,
+  useImportStudentsMutation,
+  useBulkAddStudentsMutation,
+  useGrantClassAccessMutation,
+  useStudentAccessMutation,
+  usePromotionPreviewQuery,
+  usePromotionsQuery,
+  useRunPromotionMutation,
+  useUndoPromotionMutation,
+  useStudentActionMutation,
+  useCertificatesQuery,
+  useCertificateQuery,
+  useCancelCertificateMutation,
+  useDeleteStudentMutation,
+  useRecycleBinQuery,
+  useRestoreStudentMutation,
+  useReportStudentMutation,
+  useResolveReportMutation,
 } = erpApi;

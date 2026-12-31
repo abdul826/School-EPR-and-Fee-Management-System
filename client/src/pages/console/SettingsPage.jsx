@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { useSearchParams } from 'react-router';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -11,6 +12,8 @@ import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
 import { Alert, FormField, Spinner } from '@/components/ui/form';
 import { PageHeader } from '@/components/ui/misc';
+import { cn } from '@/lib/utils';
+import { AcademicSetupPanel } from './AcademicSetupPanel';
 
 const text = (max) => z.string().max(max, `Use at most ${max} characters`);
 
@@ -100,7 +103,7 @@ function Repeater({ legend, hint, fields, onAdd, onRemove, max, disabled, childr
   );
 }
 
-export function SettingsPage() {
+function BrandingSettings() {
   const dispatch = useDispatch();
   const user = useSelector(selectUser);
   const canEdit = user?.role === 'SCHOOL_SUPER_ADMIN';
@@ -142,8 +145,7 @@ export function SettingsPage() {
   const p = errors.publicSite ?? {};
 
   return (
-    <section aria-labelledby="page-title" className="space-y-6">
-      <PageHeader title="Settings" description="School branding and public website content. Fee policies, grading and integrations arrive with their modules." />
+    <div className="space-y-6">
       {isLoading && <Spinner className="py-12" />}
       {isError && <Alert>{error?.message ?? 'Could not load settings.'}</Alert>}
       {!canEdit && data && <Alert tone="info">Only the School Super Admin can change these settings. You are viewing them read-only.</Alert>}
@@ -276,6 +278,35 @@ export function SettingsPage() {
           )}
         </form>
       )}
+    </div>
+  );
+}
+
+const TABS = [
+  { key: 'branding', label: 'Branding & website' },
+  { key: 'academic', label: 'Academic setup' },
+];
+
+export function SettingsPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'branding';
+  return (
+    <section aria-labelledby="page-title" className="space-y-6">
+      <PageHeader title="Settings" description="School branding, public website and academic setup. Fee policies, grading and integrations arrive with their modules." />
+      <div role="tablist" aria-label="Settings sections" className="flex gap-1 rounded-lg bg-muted p-1 sm:w-fit">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            role="tab"
+            aria-selected={tab === t.key}
+            onClick={() => setParams(t.key === 'branding' ? {} : { tab: t.key })}
+            className={cn('rounded-md px-3 py-1.5 text-sm font-medium', tab === t.key ? 'bg-card shadow-sm' : 'text-muted-foreground hover:text-foreground')}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'branding' ? <BrandingSettings /> : <AcademicSetupPanel />}
     </section>
   );
 }

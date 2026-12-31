@@ -5,6 +5,7 @@ import { logout, selectUser } from '@/store/authSlice';
 import { selectBranding } from '@/store/tenantSlice';
 import { ROLE_LABELS } from '@/lib/roles';
 import { Button } from '@/components/ui/button';
+import { TeacherClassList } from './TeacherClassList';
 
 const portals = {
   teacher: { title: 'Teacher Portal', phase: 7, text: 'Timetable, attendance, homework, marks entry and messages.' },
@@ -37,10 +38,10 @@ export function PortalPlaceholderPage({ kind }) {
         <h1 className="text-2xl font-bold tracking-tight">{portal.title}</h1>
         <div className="mt-6 flex flex-col items-center rounded-xl border bg-card px-6 py-14 text-center shadow-sm">
           <Construction className="mb-3 size-8 text-muted-foreground" aria-hidden="true" />
-          <p className="font-medium">The {portal.title} is planned for Phase {portal.phase}.</p>
+          <p className="font-medium">The full {portal.title} is planned for Phase {portal.phase}.</p>
           <p className="mt-1 text-sm text-muted-foreground">{portal.text}</p>
-          <p className="mt-1 text-sm text-muted-foreground">Your login works; no data is shown until the portal is implemented and tested.</p>
         </div>
+        {kind === 'teacher' && <TeacherClassList />}
       </main>
     </div>
   );

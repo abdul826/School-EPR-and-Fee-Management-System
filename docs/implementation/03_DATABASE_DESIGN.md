@@ -39,16 +39,16 @@
 ### B2. Academic structure & people
 | Collection | Notes | Phase |
 |---|---|---|
-| `academic_years` | `name` ('2026-27') unique, `startDate`, `endDate`, `isCurrent` (partial unique) | 3 |
+| `academic_years` | `name` ('2026-27') unique, `startYear` unique, `startDate`, `endDate` (YYYY-MM-DD, derived from `school_settings.academic.sessionStartMonth`), `isCurrent` (partial unique) | 3 (implemented M3.1) |
 | `classes` | master, not year-bound: `name`, `order` (unique), `isActive` | 3 |
-| `sections` | `classId`, `name`, `classTeacherId?`, `isActive`; unique `{classId,name}` | 3 |
-| `students` | **identity only**: `admissionNo` (unique partial), `firstName`, `lastName`, `gender`, `dob`, `category`, `subCategory`, `photoUrl`, `address`, `guardian{fatherName, motherName, phone, email}`, `parentUserIds[]`, `admissionDate`, `admissionAcademicYearId` (drives "new admission"), `transport{uses, mode, busId, stoppageId, monthlyFeePaise}`, `previousDuesPaise`, `status` (`ACTIVE`,`LEFT`,`PASSED_OUT`), `leftInfo{}`, `teacherReport{}`, `currentEnrollmentId`, `creditBalancePaise` (cache of ledger), `deletedAt` | 3 |
-| `student_enrollments` | **academic history**: `studentId`, `academicYearId`, `classId`, `sectionId`, `rollNo`, `status` (`ENROLLED`,`PROMOTED`,`RETAINED`,`PASSED_OUT`,`LEFT`), `promotionBatchId?`, `enrolledAt`, `closedAt?`; unique `{studentId, academicYearId}`; index `{academicYearId, classId, sectionId, rollNo}` | 3 |
-| `promotion_batches` | `fromYearId`, `toYearId`, `sourceClassId/SectionId`, `targetClassId/SectionId`, `changes[{studentId, fromEnrollmentId, toEnrollmentId, outcome}]`, `isUndone` | 3 |
+| `sections` | `classId`, `name`, `nameKey` (case-insensitive), `classTeacherId?`, `isActive`; unique `{classId,nameKey}`. `classes`: `name`, `nameKey` unique, `order` (promotion order), `isActive`. `subjects`: `name`, `nameKey` unique, `code?` (unique partial), `isActive`. `school_settings.academic.finalClassId` replaces the numeric `maxClass` for pass-out | 3 (implemented M3.1) |
+| `students` | **identity only**: `admissionNo` (unique partial), `firstName`, `lastName`, `gender`, `dob`, `category`, `subCategory`, `photoUrl`, `address`, `guardian{fatherName, motherName, phone, email}`, `parentUserIds[]`, `admissionDate`, `admissionAcademicYearId` (drives "new admission"), `transport{uses, mode, busId, stoppageId, monthlyFeePaise}`, `previousDuesPaise`, `status` (`ACTIVE`,`LEFT`,`PASSED_OUT`), `leftInfo{}`, `teacherReport{}`, `currentEnrollmentId`, `creditBalancePaise` (cache of ledger), `deletedAt` (+ `deletedBy`, `deleteReason`; Recycle Bin) | 3 (implemented M3.4–M3.9) |
+| `student_enrollments` | **academic history**: `studentId`, `academicYearId`, `classId`, `sectionId`, `rollNo`, `status` (`ENROLLED`,`PROMOTED`,`RETAINED`,`PASSED_OUT`,`LEFT`), `promotionBatchId?`, `enrolledAt`, `closedAt?`; unique `{studentId, academicYearId}`; unique partial `{academicYearId, sectionId, rollNo}` (closed enrollments keep their roll number as history) | 3 (implemented M3.4) |
+| `promotion_batches` | `fromYearId`, `toYearId`, `sourceClassId/SectionId`, `targetClassId/SectionId`, `changes[{studentId, fromEnrollmentId, toEnrollmentId, outcome}]`, `isUndone` | 3 (implemented M3.7) |
 | `admission_applications` | `applicationNo` (unique, `APP-YYYY-NNNNN` from `counters`), studentName, dateOfBirth?, gender?, classApplied (free text until class masters exist), parentName, phone (E.164), email?, address?, previousSchool?, message?, `status` NEW/CONTACTED/APPROVED/REJECTED, `history[]`, `source`, `ipHash` | 2 (implemented M2.4) / 3 (convert) |
-| `staff` | `employeeCode` unique, `fullName`, `phone`, `email`, `staffType` (`TEACHING`/`NON_TEACHING`), `designation`, `monthlySalaryPaise`, `userId?`, `isActive`, `deletedAt` | 3 |
-| `certificates` | TC/Bonafide immutable log with `certNo` | 3 |
-| `buses`, `stoppages` | transport masters | 3 |
+| `staff` | `employeeCode` unique, `fullName`, `phone`, `email`, `staffType` (`TEACHING`/`NON_TEACHING`), `designation`, `monthlySalaryPaise`, `userId?`, `isActive`, `deletedAt` | 3 (implemented M3.2) |
+| `certificates` | TC/Bonafide immutable log: `certNo` (`TC/2026-27/0001`, `BC/...` via `counters`), `type`, `studentId`, frozen `snapshot`, `status` VALID/CANCELLED + cancel fields (model hooks block any other edit or delete). At most one VALID TC per student, enforced by claiming `students.leftInfo.tcCertificateId` in the issuing transaction | 3 (implemented M3.8) |
+| `buses`, `stoppages`, `transport_modes` | transport masters | 3 (implemented M3.3) |
 | `subjects` | master + class assignments | 3/7 |
 
 ### B3. Fees & payments (Phase 4–6)
