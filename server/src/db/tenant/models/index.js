@@ -9,3 +9,4 @@ import './AcademicYear.js';
 import './AcademicStructure.js';
 import './Staff.js';
 import './Transport.js';
+import './Student.js';

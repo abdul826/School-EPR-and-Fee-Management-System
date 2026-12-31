@@ -30,6 +30,8 @@ export const admissionApplicationSchema = new mongoose.Schema(
     message: { type: String, trim: true, maxlength: 1000 },
     status: { type: String, enum: ADMISSION_STATUSES, default: 'NEW' },
     history: { type: [historySchema], default: [] },
+    studentId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    convertedAt: Date,
     source: { type: String, default: 'PUBLIC_SITE', maxlength: 30 },
     ipHash: { type: String, maxlength: 64 },
   },

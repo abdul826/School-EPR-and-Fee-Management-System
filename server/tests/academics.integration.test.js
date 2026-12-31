@@ -132,7 +132,7 @@ describe('classes & sections', () => {
     expect((await superA.put('/api/v1/settings/academic', { sessionStartMonth: 4, finalClassId: class3.id })).status).toBe(200);
     expect((await adminA.patch(`/api/v1/classes/${class3.id}`, { isActive: false })).status).toBe(409);
     expect((await adminA.patch(`/api/v1/classes/${class3.id}`, { name: 'Class III' })).body.data.find((c) => c.id === class3.id).name).toBe('Class III');
-    expect((await adminA.get('/api/v1/settings/academic')).body.data).toEqual({ sessionStartMonth: 4, finalClassId: class3.id });
+    expect((await adminA.get('/api/v1/settings/academic')).body.data).toEqual({ sessionStartMonth: 4, finalClassId: class3.id, admissionNoPrefix: null });
   });
 });
 

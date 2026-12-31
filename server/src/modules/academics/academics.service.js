@@ -354,6 +354,12 @@ export async function updateSubject(tenant, actor, id, input, meta) {
 const academicSettingsSchema = z.object({
   sessionStartMonth: z.coerce.number().int().min(1).max(12),
   finalClassId: objectId.nullable(),
+  admissionNoPrefix: z
+    .string()
+    .trim()
+    .nullish()
+    .transform((v) => (v ? v.toUpperCase() : null))
+    .refine((v) => v === null || /^[A-Z0-9]{1,8}$/.test(v), 'Prefix: up to 8 letters or digits'),
 });
 
 export async function getAcademicSettings(tenant) {
@@ -361,6 +367,7 @@ export async function getAcademicSettings(tenant) {
   return {
     sessionStartMonth: academic.sessionStartMonth ?? 4,
     finalClassId: academic.finalClassId ? String(academic.finalClassId) : null,
+    admissionNoPrefix: academic.admissionNoPrefix ?? null,
   };
 }
 
@@ -373,7 +380,7 @@ export async function updateAcademicSettings(tenant, actor, input, meta) {
   const before = await getAcademicSettings(tenant);
   await tenant.models.SchoolSettings.updateOne(
     { singletonKey: 'settings' },
-    { $set: { 'academic.sessionStartMonth': data.sessionStartMonth, 'academic.finalClassId': data.finalClassId } }
+    { $set: { 'academic.sessionStartMonth': data.sessionStartMonth, 'academic.finalClassId': data.finalClassId, 'academic.admissionNoPrefix': data.admissionNoPrefix } }
   );
   const after = await getAcademicSettings(tenant);
   await audit(tenant, actor, meta, 'SETTINGS_ACADEMIC_UPDATED', 'SchoolSettings', undefined, { before, after });

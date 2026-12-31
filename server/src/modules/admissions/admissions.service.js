@@ -104,6 +104,7 @@ export function applicationView(app) {
     previousSchool: app.previousSchool ?? null,
     message: app.message ?? null,
     status: app.status,
+    studentId: app.studentId ? String(app.studentId) : null,
     history: (app.history ?? []).map((h) => ({
       status: h.status,
       note: h.note ?? null,

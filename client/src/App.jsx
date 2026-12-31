@@ -20,6 +20,7 @@ const DashboardPage = named(() => import('@/pages/console/DashboardPage'), 'Dash
 const AdmissionsPage = named(() => import('@/pages/console/AdmissionsPage'), 'AdmissionsPage');
 const OfficeLoginsPage = named(() => import('@/pages/console/OfficeLoginsPage'), 'OfficeLoginsPage');
 const SettingsPage = named(() => import('@/pages/console/SettingsPage'), 'SettingsPage');
+const StudentsPage = named(() => import('@/pages/console/students/StudentsModule'), 'StudentsModule');
 const SubjectsPage = named(() => import('@/pages/console/SubjectsPage'), 'SubjectsPage');
 const TeachersPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'TeachersPage');
 const StaffPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'StaffPage');
@@ -35,6 +36,7 @@ const consolePages = {
   teachers: TeachersPage,
   staff: StaffPage,
   transport: TransportPage,
+  students: StudentsPage,
 };
 
 function consolePage(item) {

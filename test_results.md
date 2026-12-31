@@ -217,3 +217,10 @@ Live check (demo-school): session 2026-27 (current), 13 classes Nursery → Clas
 | `client/src/transport.test.jsx` — add bus, invalid fee message, stoppage with ₹800 → 80000 paise and bus link | 1 | ✅ |
 
 Decision: the demo says modes of transport are *added* in the master, so modes are a per-school list (not a hard-coded enum as in `docs/07`).
+## 2026-12-31 — Milestone M3.4 (Students & enrollments)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/students.integration.test.js` — create with first enrollment in the current session; generated `ADM-2026-0001` (short-code / configured prefix `APS`), manual numbers unique case-insensitively, generator skips manually taken numbers; validation incl. class–section pairing and other-school section ids; transport references + fee defaulted from stoppage; `NO_CURRENT_SESSION`; list ordered by class/section/roll with Boys/Girls summary; filters class, gender, category, sub-category, transport, name/guardian/phone/full-name/admission-no search, regex-safe, new/old admissions; pagination; teacher sees only own section (list, detail 404, writes 403); edit + clear fields, audited admission-number change, duplicate 409, required guardian fields; section move + per-section unique roll number 409; class without that section 400; alphabetical roll numbers 1..n; academic history; approved application → student once (pre-filled name split, DOB, guardian), not before approval, not twice; School B cannot read/change School A students | 15 | ✅ |
+| `client/src/students.test.jsx` — list + summary, filter params, details drawer with history; add-student validation, server field error mapping, payload (₹1500.50 → 150050 paise, no admission no. when empty); teachers kept out of the console | 3 | ✅ |
+| **Totals** | **150 server + 64 client** | **all passed** |

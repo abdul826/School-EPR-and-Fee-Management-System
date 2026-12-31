@@ -16,7 +16,7 @@ const unwrap = (response) => response.data;
 export const erpApi = createApi({
   reducerPath: 'erpApi',
   baseQuery: axiosBaseQuery,
-  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport'],
+  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport', 'Students'],
   endpoints: (build) => ({
     publicSchoolInfo: build.query({
       query: () => ({ url: '/public/school-info' }),
@@ -183,6 +183,42 @@ export const erpApi = createApi({
       transformResponse: unwrap,
       invalidatesTags: (_r, _e, { kind }) => [{ type: 'Transport', id: kind }],
     }),
+
+    students: build.query({
+      query: (params) => ({ url: '/students', params }),
+      transformResponse: (response) => ({ items: response.data, meta: response.meta }),
+      providesTags: ['Students'],
+    }),
+    student: build.query({
+      query: (id) => ({ url: `/students/${id}` }),
+      transformResponse: unwrap,
+      providesTags: ['Students'],
+    }),
+    createStudent: build.mutation({
+      query: (body) => ({ url: '/students', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
+    updateStudent: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/students/${id}`, method: 'patch', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
+    updateEnrollment: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/students/${id}/enrollment`, method: 'patch', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
+    assignRollNumbers: build.mutation({
+      query: (body) => ({ url: '/students/roll-numbers', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
+    convertApplication: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/admissions/${id}/convert`, method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students', 'Admissions'],
+    }),
   }),
 });
 
@@ -219,4 +255,11 @@ export const {
   useTransportListQuery,
   useCreateTransportMutation,
   useUpdateTransportMutation,
+  useStudentsQuery,
+  useStudentQuery,
+  useCreateStudentMutation,
+  useUpdateStudentMutation,
+  useUpdateEnrollmentMutation,
+  useAssignRollNumbersMutation,
+  useConvertApplicationMutation,
 } = erpApi;

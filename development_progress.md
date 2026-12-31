@@ -43,7 +43,7 @@ Scope change: Give Access → Phase 3 (ADR-025).
 | M3.1 Academic masters (sessions with one current, classes with promotion order, sections, subjects, final class + session start month) | Completed | 124 server + 58 client tests; Settings → Academic setup, Subjects page |
 | M3.2 Teachers & staff directory (auto employee codes, salary in paise), teacher Give Access (one-time password, login follows staff record, revoke), class teacher per section | Completed | 131 server + 60 client tests |
 | M3.3 Transport masters (buses with driver details, stoppages with bus + default monthly fee, modes of transport as a master list) | Completed | Transport page |
-| M3.4 Students + enrollments, filters, roll numbers, admission → student | Planned | Q-13 admission no. |
+| M3.4 Students + per-year enrollments (history), generated/editable admission numbers (Q-13), 3-row filters + gender summary, teacher scope (class teacher), edit (guardian phone change unlinks parent login), section move, roll numbers, approved application → student | Completed | 150 server + 64 client tests |
 | M3.5 Import / export / bulk add | Planned | |
 | M3.6 Give Access (students / parents) | Planned | Q-14 one parent per phone |
 | M3.7 Promotion / retain / pass-out / Undo Services | Planned | ADR-027 |
