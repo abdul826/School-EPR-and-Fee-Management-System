@@ -109,3 +109,27 @@ Mutation check: removing `requireRole('SCHOOL_SUPER_ADMIN')` → 1 test failed �
 
 Mutation check: removing the status-transition guard → 1 test failed ✅ (restored).
 `npm run tenant:sync-indexes -w server` → `counters` and `admission_applications` created in both local school DBs.
+## 2026-12-31 — Milestone M2.5 (Client authentication)
+
+**New client deps:** `react-hook-form@7.94`, `@hookform/resolvers@7.1.2`, `zod@4.6.7` (React 18 peer range verified; all resolver peers optional).
+**Command:** `npx vitest run` (client), `npx vite build`.
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/api/client.test.js` — CSRF header only on unsafe methods; `ensureCsrf` fetches only when missing (school/platform prefix); concurrent 401s → exactly one refresh then retries; platform requests use `/platform/auth/refresh`; failed refresh notifies listeners without looping; no refresh for login failures; no refresh when the browser never had a session | 7 | ✅ Pass |
+| `client/src/auth.test.jsx` — anonymous → login → back to the originally requested page; client-side validation with `aria-invalid`; INVALID_CREDENTIALS / RATE_LIMITED messages; open-redirect target ignored; Teacher → `/teacher`, Parent → `/portal`, both kept out of the console; forced password change (validation, success → dashboard); wrong current password; School Admin menu hides Office Logins / Recycle Bin / Backup / Audit Log and direct URL redirects; sign out | 11 | ✅ Pass |
+| `client/src/App.test.jsx` (updated for sessions: StrictMode → exactly one `/tenant/context` and one `/auth/me`) | 10 | ✅ Pass |
+| `client/src/lib/format.test.js` | 4 | ✅ Pass |
+| **Client total** | **32** | **32 passed** |
+
+Build: ✅ (warning: main chunk > 500 kB after adding forms/validation — route-level code splitting planned in M2.8).
+
+### Defect found and fixed
+- **Post-login redirect lost** (found by test): React Router 7 runs navigations in a transition, so the login page re-rendered once more and its "already signed in" redirect overrode the requested page. Fixed by a single declarative redirect that honours a validated `from` path.
+- **Useless refresh call for first-time visitors** (found in browser console): `/auth/me` 401 triggered a refresh that could only fail (no CSRF cookie ⇒ no session). Interceptor now skips it; covered by test.
+
+### Live end-to-end (API :5000 + Vite :5173, local Docker Mongo/Redis)
+1. `npm run platform:create-admin` → local platform admin (credentials kept outside the repo).
+2. Platform API over `platform.localhost`: CSRF → login 200 → `GET /platform/schools` lists `school-a`, `school-b` → `POST /platform/schools` onboarded `demo-school` → `erp_t_demo_school` with a one-time temporary password.
+3. Browser `http://demo-school.localhost:5173/console/admissions` → redirected to `/login` (Demo Public School branding) → temp password → forced **Set a new password** → dashboard.
+4. `document.cookie` exposes only `erp_csrf` (session cookies are HttpOnly). Reload keeps the session; full 27-item menu for Super Admin; Sign out → `/console/settings` redirects to `/login`.

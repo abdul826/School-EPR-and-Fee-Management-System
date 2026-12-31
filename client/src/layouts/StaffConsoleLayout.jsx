@@ -1,8 +1,10 @@
-import { NavLink, Outlet, useLocation } from 'react-router';
-import { useSelector } from 'react-redux';
-import { Menu } from 'lucide-react';
-import { staffNavigation, findNavItem } from '@/config/navigation';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { useDispatch, useSelector } from 'react-redux';
+import { LogOut, Menu } from 'lucide-react';
+import { navigationFor, findNavItem } from '@/config/navigation';
 import { selectBranding } from '@/store/tenantSlice';
+import { logout, selectUser } from '@/store/authSlice';
+import { ROLE_LABELS } from '@/lib/roles';
 import { initials } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -28,12 +30,12 @@ function SchoolMark({ branding }) {
   );
 }
 
-function SidebarNav({ onNavigate }) {
+function SidebarNav({ items, onNavigate }) {
   return (
     <nav aria-label="Main menu" className="flex-1 overflow-y-auto px-3 pb-4 [scrollbar-color:#3a3f47_transparent] [scrollbar-width:thin]">
       <p className="px-3 pb-2 text-[11px] font-semibold tracking-wider text-sidebar-foreground/70 uppercase">Menu</p>
       <ul className="space-y-1">
-        {staffNavigation.map(({ key, label, path, icon: Icon }) => (
+        {items.map(({ key, label, path, icon: Icon }) => (
           <li key={key}>
             <NavLink
               to={`/console/${path}`}
@@ -55,28 +57,55 @@ function SidebarNav({ onNavigate }) {
   );
 }
 
-function SidebarBody({ branding, onNavigate }) {
+function SidebarBody({ branding, items, onNavigate }) {
   return (
     <div className="flex h-full flex-col bg-sidebar">
       <div className="border-b border-sidebar-border px-4 py-4">
         <SchoolMark branding={branding} />
       </div>
       <div className="flex min-h-0 flex-1 flex-col pt-4">
-        <SidebarNav onNavigate={onNavigate} />
+        <SidebarNav items={items} onNavigate={onNavigate} />
       </div>
+    </div>
+  );
+}
+
+function UserMenu({ user }) {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  return (
+    <div className="flex items-center gap-3">
+      <div className="hidden text-right sm:block">
+        <p className="text-sm font-medium">{user.fullName}</p>
+        <p className="text-xs text-muted-foreground">{ROLE_LABELS[user.role]}</p>
+      </div>
+      <span className="flex size-9 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground" aria-hidden="true">
+        {initials(user.fullName, 'U')}
+      </span>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Sign out"
+        title="Sign out"
+        onClick={() => dispatch(logout()).then(() => navigate('/login', { replace: true }))}
+      >
+        <LogOut />
+      </Button>
     </div>
   );
 }
 
 export function StaffConsoleLayout() {
   const branding = useSelector(selectBranding);
+  const user = useSelector(selectUser);
   const location = useLocation();
   const page = findNavItem(location.pathname);
+  const items = navigationFor(user?.role);
 
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 lg:block">
-        <SidebarBody branding={branding} />
+        <SidebarBody branding={branding} items={items} />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -90,18 +119,14 @@ export function StaffConsoleLayout() {
             <SheetContent side="left" className="w-64 border-none p-0" closeLabel="Close menu" closeClassName="text-white">
               <SheetTitle className="sr-only">Main menu</SheetTitle>
               <SheetDescription className="sr-only">Navigate between Staff Console pages</SheetDescription>
-              <SidebarBody branding={branding} />
+              <SidebarBody branding={branding} items={items} />
             </SheetContent>
           </Sheet>
           <p className="truncate text-sm font-medium text-muted-foreground lg:hidden">{branding?.name}</p>
 
           <div className="ml-auto flex items-center gap-3">
             <HelpDrawer page={page} />
-            {/* User identity arrives with authentication in Phase 2. */}
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-medium">Not signed in</p>
-              <p className="text-xs text-muted-foreground">Login available in Phase 2</p>
-            </div>
+            {user && <UserMenu user={user} />}
           </div>
         </header>
 
