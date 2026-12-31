@@ -1,0 +1,38 @@
+import mongoose from 'mongoose';
+import { registerTenantModel } from '../registry.js';
+
+const leaderSchema = new mongoose.Schema(
+  {
+    role: { type: String, trim: true, maxlength: 60 },
+    name: { type: String, trim: true, maxlength: 120 },
+    bio: { type: String, trim: true, maxlength: 300 },
+  },
+  { _id: false }
+);
+
+export const schoolSettingsSchema = new mongoose.Schema(
+  {
+    singletonKey: { type: String, default: 'settings', unique: true, immutable: true },
+    branding: {
+      name: { type: String, required: true, trim: true, maxlength: 150 },
+      shortCode: { type: String, trim: true, maxlength: 4 },
+      tagline: { type: String, trim: true, maxlength: 200 },
+      logoUrl: { type: String, trim: true, maxlength: 500 },
+      primaryColor: { type: String, default: '#2563EB', match: /^#[0-9A-Fa-f]{6}$/ },
+      address: { type: String, trim: true, maxlength: 300 },
+      phone: { type: String, trim: true, maxlength: 20 },
+      email: { type: String, trim: true, lowercase: true, maxlength: 200 },
+      admissionsOpen: { type: Boolean, default: false },
+      highlights: { type: [String], default: [] },
+      leadership: { type: [leaderSchema], default: [] },
+    },
+    academic: {
+      maxClass: { type: Number, default: 10, min: 1, max: 12 },
+      sessionStartMonth: { type: Number, default: 4, min: 1, max: 12 },
+      timezone: { type: String, default: 'Asia/Kolkata' },
+    },
+  },
+  { timestamps: true, collection: 'school_settings' }
+);
+
+registerTenantModel('SchoolSettings', schoolSettingsSchema);

@@ -1,20 +1,24 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# School ERP & Fee Management SaaS
 
-# Run and deploy your AI Studio app
+Multi-school School ERP: **one shared application, one MongoDB database per school**, platform DB for tenant registry, school-owned Razorpay merchant accounts (TEST MODE ONLY for now).
 
-This contains everything you need to run your app locally.
+- Original reference docs: [`docs/`](docs/) (unchanged)
+- Corrected specifications: [`docs/implementation/`](docs/implementation/)
+- Decisions: [`architecture_decisions.md`](architecture_decisions.md) · Progress: [`development_progress.md`](development_progress.md) · Tests: [`test_results.md`](test_results.md)
 
-View your app in AI Studio: https://ai.studio/apps/7c40fe5e-00b8-4d2c-afbe-d3ef073fd88b
+## Local development
 
-## Run Locally
+Prerequisites: Node ≥ 20.19, Docker Desktop.
 
-**Prerequisites:**  Node.js
+```bash
+npm install                      # installs workspaces (server, client)
+npm run infra:up                 # MongoDB 7 (replica set rs0) + Redis 7 with persistent volumes
+cp server/.env.example server/.env
+npm run tenant:create -w server -- --slug school-a --name "Alpha Public School" \
+  --admin-name "Alpha Owner" --admin-email owner@alpha.test   # password via TENANT_ADMIN_PASSWORD or prompt
+npm run dev:server               # http://localhost:5000
+curl http://school-a.localhost:5000/api/v1/tenant/context
+npm test                         # runs against the Docker MongoDB/Redis
+```
 
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Schools are addressed by subdomain: `http://<slug>.localhost:<port>`.

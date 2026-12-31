@@ -1,0 +1,39 @@
+# 04 — API Specification (Corrected)
+
+Base `/api/v1`. Envelope: `{ success: true, data, meta? }` / `{ success: false, error: { code, message, details?, requestId } }`.
+Original endpoint catalogue in `docs/08_API_DOCUMENTATION.md` remains the functional reference; this document records **changes** and the **multi-tenant contract**. Status column: Planned / Implemented (milestone).
+
+## 1. Cross-cutting contract
+
+| Concern | Rule |
+|---|---|
+| Tenant | Resolved from host `{slug}.<base>` (dev header `X-Tenant-Slug` only if `ALLOW_TENANT_HEADER=true`). Never from body/query. |
+| Auth | Cookies `erp_at` (access, 15m), `erp_rt` (refresh, path `/api/v1/auth`), HttpOnly, SameSite=Lax, Secure in prod. |
+| CSRF | Cookie `erp_csrf` (readable) + header `X-CSRF-Token` must match on POST/PUT/PATCH/DELETE for cookie-authenticated requests. |
+| Idempotency | `Idempotency-Key` header **required** on payment-creating endpoints (`/payments/collect`, `/payments/online/orders`, `/payments/:id/void`, `/payments/:id/refund`). Replays return the stored response; key reuse with a different body → `409 IDEMPOTENCY_KEY_REUSED`. |
+| Money | All amounts in paise (`amountPaise`) in API; server recomputes payable amounts. |
+| Errors | `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN / TENANT_MISMATCH / TENANT_SUSPENDED`, `404 NOT_FOUND / TENANT_NOT_FOUND`, `409 BILL_LOCKED / CONFLICT / TIMETABLE_CLASH / EXAM_PUBLISHED`, `429 RATE_LIMITED`. |
+
+## 2. Endpoint groups
+
+| Group | Endpoints | Phase | Status |
+|---|---|---|---|
+| Health | `GET /health` (liveness), `GET /health/ready` (Mongo + Redis) | 1 | Implemented (M1.2) |
+| Tenant context | `GET /tenant/context` → public branding of the resolved school (no secrets) | 1 | Implemented (M1.3) |
+| Platform | `POST /platform/auth/login`, `POST /platform/schools` (onboard), `GET /platform/schools`, `PATCH /platform/schools/:id/status` | 2 | Planned (onboarding available via CLI in M1.4) |
+| Public site | `GET /public/school-info`, `POST /public/admissions` (rate-limited, honeypot) | 2 | Planned |
+| Auth | `POST /auth/login` (email or phone, tenant-scoped), `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password` | 2 | Planned |
+| Office/Access | as in 08 §2; bulk class password sets `mustChangePassword=true` | 2 | Planned |
+| Students & enrollments | as in 08 §3 + `GET /students/:id/enrollments` (history) ; promotion creates enrollments | 3 | Planned |
+| Fees | as in 08 §5 + `GET /fees/structures/:id/preview` (exact installment split) | 4 | Planned |
+| Payments (manual) | `POST /payments/collect` (Idempotency-Key), `POST /payments/:id/void`, `POST /payments/:id/cheque/clear`, `POST /payments/:id/cheque/bounce`, `GET /students/:id/credit-ledger` | 5 | Planned |
+| Receipts | `GET /receipts/:id` (auth), `GET /receipts/:id/pdf` (auth), `GET /public/receipts/verify/:token` (minimal non-PII verification) | 5 | Planned |
+| Razorpay (test mode) | `GET /integrations/razorpay/connect` (OAuth start, SCH_SUPER), `GET /integrations/razorpay/callback`, `DELETE /integrations/razorpay`, `POST /payments/online/orders` (PARENT), `POST /payments/online/verify`, `POST /webhooks/razorpay` (raw body; tenant from verified `account_id`), `POST /payments/:id/refund` | 6 | Planned |
+| Remaining modules | as in 08 §4, §6–§9 with role names per `05_ROLES_AND_PERMISSIONS.md` | 7–9 | Planned |
+
+## 3. Removed / changed from original
+
+- `GET /payments/upi-qr/:studentId` now uses tenant `school_settings.upiVpa` (not `.env`).
+- `/receipt/:id` public page → requires auth; QR encodes `/public/receipts/verify/:token`.
+- `/backup/restore` → enqueues a job; `REPLACE_ALL` requires platform approval (pending Q-04).
+- `ENABLE_RAZORPAY_UI` env → tenant setting `paymentsOnline.enabled` (only togglable when a test/live gateway link is ACTIVE).

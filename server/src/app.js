@@ -1,0 +1,84 @@
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import { pinoHttp } from 'pino-http';
+import { requestId } from './middleware/requestId.js';
+import { resolveTenant } from './middleware/tenantResolver.js';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { healthRoutes } from './modules/health/health.routes.js';
+import { tenantRoutes } from './modules/tenant/tenant.routes.js';
+
+/** Allows configured origins plus `<base>` / `<slug>.<base>` (https only in production). */
+export function buildOriginChecker({ origins, baseDomain, isProduction }) {
+  const explicit = new Set(origins);
+  return (origin) => {
+    if (!origin) return true;
+    if (explicit.has(origin)) return true;
+    let url;
+    try {
+      url = new URL(origin);
+    } catch {
+      return false;
+    }
+    if (isProduction && url.protocol !== 'https:') return false;
+    if (!['http:', 'https:'].includes(url.protocol)) return false;
+    const host = url.hostname.toLowerCase();
+    if (host === baseDomain) return true;
+    const suffix = `.${baseDomain}`;
+    return host.endsWith(suffix) && !host.slice(0, -suffix.length).includes('.');
+  };
+}
+
+export function createApp(ctx) {
+  const { config, logger } = ctx;
+  const app = express();
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxy);
+
+  app.use(requestId());
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req) => req.id,
+      autoLogging: { ignore: (req) => req.url.startsWith('/api/v1/health') },
+    })
+  );
+  app.use(helmet());
+
+  const isAllowedOrigin = buildOriginChecker({
+    origins: config.cors.origins,
+    baseDomain: config.tenancy.baseDomain,
+    isProduction: config.isProduction,
+  });
+  app.use(
+    cors({
+      credentials: true,
+      origin: (origin, cb) => (isAllowedOrigin(origin) ? cb(null, true) : cb(new Error('CORS_ORIGIN_DENIED'))),
+    })
+  );
+  app.use(express.json({ limit: '1mb' }));
+  app.use(cookieParser());
+
+  const api = express.Router();
+  api.use('/health', healthRoutes({ platformConnection: ctx.platformConnection, redis: ctx.redis }));
+
+  const tenantScoped = express.Router();
+  tenantScoped.use(
+    resolveTenant({
+      directory: ctx.directory,
+      connections: ctx.connections,
+      baseDomain: config.tenancy.baseDomain,
+      allowTenantHeader: config.tenancy.allowTenantHeader,
+    })
+  );
+  tenantScoped.use('/tenant', tenantRoutes());
+  api.use(tenantScoped);
+
+  app.use('/api/v1', api);
+  app.use(notFoundHandler());
+  app.use(errorHandler({ logger, isProduction: config.isProduction }));
+
+  return app;
+}

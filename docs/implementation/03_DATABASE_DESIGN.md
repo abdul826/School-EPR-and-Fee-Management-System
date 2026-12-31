@@ -1,0 +1,75 @@
+# 03 — Corrected Database Design
+
+**Status:** Approved baseline. Supersedes `docs/07_DATABASE_DESIGN.md` where they conflict. Collections are introduced phase-by-phase; the "Phase" column says when.
+
+## Global conventions
+
+- **Money:** integer **paise** (`Number`, validated `Number.isSafeInteger`, `>= 0`). Field names end in `Paise` (e.g. `amountPaise`). UI formats with `en-IN`.
+- **Dates:** business dates are `'YYYY-MM-DD'` strings in **Asia/Kolkata**; billing periods `'YYYY-MM'`; timestamps are UTC `Date`.
+- **Soft delete:** `deletedAt`, `deletedBy` where Recycle Bin applies. Unique indexes are partial on `deletedAt: null`.
+- **Audit:** every financial mutation writes `audit_logs` inside the same transaction.
+- **IDs:** MongoDB ObjectId. Never exposed sequential IDs for public verification (signed tokens instead).
+- No `schoolId` field inside tenant DBs (the database *is* the tenant boundary).
+
+---
+
+## A. Platform DB — `erp_platform`
+
+| Collection | Key fields | Indexes | Phase |
+|---|---|---|---|
+| `schools` | `slug`, `name`, `dbName`, `status`, `contact{name,email,phone}`, `plan`, `subscription{}`, `customDomains[]`, `onboardedBy`, `suspendedReason` | `slug` unique, `dbName` unique | 1 |
+| `platform_admins` | `fullName`, `email`, `passwordHash`, `isActive`, `lastLoginAt` | `email` unique | 2 |
+| `platform_sessions` | `adminId`, `tokenHash`, `familyId`, `expiresAt`, `revokedAt` | `tokenHash` unique, TTL `expiresAt` | 2 |
+| `platform_audit_logs` | `actorId`, `action`, `tenantId?`, `metadata`, `ip`, `createdAt` | `{tenantId, createdAt}` | 1 |
+| `payment_gateway_links` | `tenantId`, `provider:'RAZORPAY'`, `strategy:'OAUTH'|'DEV_TEST_KEYS'`, `mode:'test'|'live'`, `accountId`, `publicKey`, `encryptedSecrets{iv,tag,data,keyVersion}`, `tokenExpiresAt`, `status` | `{provider, accountId}` unique sparse, `{tenantId, provider}` unique | 6 |
+
+## B. Tenant DB — `erp_t_<slug>`
+
+### B1. System & Auth
+| Collection | Notes | Phase |
+|---|---|---|
+| `school_settings` | singleton: branding (`name`, `logoUrl`, `tagline`, `address`, leadership[], highlights[]), `maxClass`, `upiVpa`, `upiPayeeName`, `lateFee{perDayPaise, capPaise, graceDays}`, `paymentsOnline{enabled:false}`, `receiptPrefix`, `whatsapp{mode:'sandbox', dailyLimit}`, `spreadRemainderPolicy:'FIRST_MONTHS'` | 1 (seed) / 3 |
+| `users` | `fullName`, `email?`, `phone?` (E.164), `passwordHash` (select:false), `role` (`SCHOOL_SUPER_ADMIN`,`SCHOOL_ADMIN`,`TEACHER`,`PARENT`,`STUDENT`), `mustChangePassword`, `isActive`, `failedLogins`, `lockedUntil`, `linkedStudentIds[]`, `staffId?`, `studentId?`, `lastLoginAt`, `deletedAt` — unique partial `email`, `phone` per DB | 1 (seed) / 2 |
+| `refresh_sessions` | `userId`, `tokenHash`, `familyId`, `expiresAt` (TTL), `revokedAt`, `replacedBy` | 2 |
+| `audit_logs` | immutable; `actorId`, `actorRole`, `action`, `entityType`, `entityId`, `metadata`, `reason`, `ip`, `requestId`, `createdAt` | 1 |
+| `counters` | `_id` (`receipt:2026-27`), `seq` — atomic `$inc` in txn | 4 |
+| `idempotency_keys` | `key` (unique), `scope`, `requestHash`, `status`, `response`, `expiresAt` (TTL 48h) | 5 |
+| `backup_logs` | per-tenant backup/restore history | 9 |
+
+### B2. Academic structure & people
+| Collection | Notes | Phase |
+|---|---|---|
+| `academic_years` | `name` ('2026-27') unique, `startDate`, `endDate`, `isCurrent` (partial unique) | 3 |
+| `classes` | master, not year-bound: `name`, `order` (unique), `isActive` | 3 |
+| `sections` | `classId`, `name`, `classTeacherId?`, `isActive`; unique `{classId,name}` | 3 |
+| `students` | **identity only**: `admissionNo` (unique partial), `firstName`, `lastName`, `gender`, `dob`, `category`, `subCategory`, `photoUrl`, `address`, `guardian{fatherName, motherName, phone, email}`, `parentUserIds[]`, `admissionDate`, `admissionAcademicYearId` (drives "new admission"), `transport{uses, mode, busId, stoppageId, monthlyFeePaise}`, `previousDuesPaise`, `status` (`ACTIVE`,`LEFT`,`PASSED_OUT`), `leftInfo{}`, `teacherReport{}`, `currentEnrollmentId`, `creditBalancePaise` (cache of ledger), `deletedAt` | 3 |
+| `student_enrollments` | **academic history**: `studentId`, `academicYearId`, `classId`, `sectionId`, `rollNo`, `status` (`ENROLLED`,`PROMOTED`,`RETAINED`,`PASSED_OUT`,`LEFT`), `promotionBatchId?`, `enrolledAt`, `closedAt?`; unique `{studentId, academicYearId}`; index `{academicYearId, classId, sectionId, rollNo}` | 3 |
+| `promotion_batches` | `fromYearId`, `toYearId`, `sourceClassId/SectionId`, `targetClassId/SectionId`, `changes[{studentId, fromEnrollmentId, toEnrollmentId, outcome}]`, `isUndone` | 3 |
+| `admission_applications` | public submissions + status workflow | 2/3 |
+| `staff` | `employeeCode` unique, `fullName`, `phone`, `email`, `staffType` (`TEACHING`/`NON_TEACHING`), `designation`, `monthlySalaryPaise`, `userId?`, `isActive`, `deletedAt` | 3 |
+| `certificates` | TC/Bonafide immutable log with `certNo` | 3 |
+| `buses`, `stoppages` | transport masters | 3 |
+| `subjects` | master + class assignments | 3/7 |
+
+### B3. Fees & payments (Phase 4–6)
+| Collection | Notes |
+|---|---|
+| `fee_heads` | `name` unique, `isOptional`, `spreadAnnually`, `newAdmissionConcessionOnly`, `isActive` |
+| `fee_structures` | `academicYearId`, `classId`, `items[{feeHeadId, headName, amountPaise, isAnnual, installmentsPaise[12]}]` (pre-computed exact split), unique `{academicYearId, classId}` |
+| `fee_generation_batches` | periods[], scope (classIds / studentId), excludedHeadIds, `dueDate`, counts, `isUndone` (undo only if no invoice in batch has allocations) |
+| `fee_invoices` | `invoiceNo`, `studentId`, `enrollmentId`, `academicYearId`, `classId`, `sectionId`, `billingPeriod`, `lines[{headId, headName, type:'REGULAR'|'EXTRA'|'PREV_DUE'|'LATE_FEE', amountPaise}]`, `grossPaise`, `concessionPaise`, `netPaise`, `paidPaise`, `balancePaise`, `status` (`UNPAID`,`PARTIAL`,`PAID`,`CANCELLED`), `generationBatchId`, `version`; partial unique `{studentId, billingPeriod, kind:'MONTHLY'}` where status≠CANCELLED. **Lock = paidPaise > 0 (from active allocations).** |
+| `concessions` | write-offs/discounts (`WRITE_OFF`,`NEW_ADMISSION`,`MANUAL`), `invoiceId`, `amountPaise`, `approvedBy`, `revokedAt` |
+| `payments` | `paymentNo`, `studentId`, `amountPaise`, `method` (`CASH`,`UPI`,`CHEQUE`,`RAZORPAY`), `status` (`PENDING`,`PENDING_CLEARANCE`,`SUCCESS`,`FAILED`,`VOIDED`,`BOUNCED`,`REFUNDED`,`PARTIALLY_REFUNDED`), `paymentDate`, `utr`, `cheque{}`, `razorpay{orderId, paymentId (unique sparse), accountId, signatureVerified}`, `allocations[{invoiceId, amountPaise}]`, `creditAddedPaise`, `creditUsedPaise`, `receiptId`, `idempotencyKey`, `void{by, at, reason}` |
+| `payment_intents` | online orders: `invoiceIds`, `amountPaise` (server computed), `razorpayOrderId` unique, `status`, `expiresAt` |
+| `credit_ledger` | append-only: `studentId`, `type` (`ADDED`,`USED`,`REVERSED`,`REFUNDED`), `amountPaise`, `balanceAfterPaise`, `paymentId`, `invoiceId?`, `createdBy` |
+| `receipts` | immutable snapshot: `receiptNo`, `receiptSerial` (unique per academic year), `paymentId` unique, snapshots, `status` (`VALID`,`VOID`), `verifyTokenHash` |
+| `webhook_events` | `provider`, `eventId` unique, `type`, `payloadHash`, `processedAt`, `result` |
+| `refunds` | Razorpay refunds linked to payments |
+| `whatsapp_logs`, `email_logs` | message logs (Phase 8) |
+
+### B4. Academics & operations (Phase 7–8)
+`holidays`, `student_attendance` (unique `{enrollmentId, date}`), `staff_attendance` (unique `{staffId, date}`), `exams` (+ `status` `DRAFT/PUBLISHED`, `weightagePct`), `exam_marks` (unique `{examId, enrollmentId, subjectId}`), `timetable_slots` (unique `{academicYearId, day, period, teacherId}` + unique `{academicYearId, sectionId, day, period}`), `substitutions`, `homework`, `conduct_ratings` (unique `{enrollmentId, weekStart}`), `store_items`, `store_sales`, `salary_payments` (unique `{staffId, month}`), `expenses`, `chat_rooms`, `chat_messages`.
+
+## Corrected collection count
+
+Platform: **5**. Tenant: **47** logical collections (including optional logs) introduced across phases. (Original doc claimed 30.)

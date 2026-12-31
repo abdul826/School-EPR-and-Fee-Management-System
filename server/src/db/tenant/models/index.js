@@ -1,0 +1,4 @@
+// Importing this module registers every tenant schema in the registry.
+import './SchoolSettings.js';
+import './User.js';
+import './AuditLog.js';
