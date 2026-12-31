@@ -7,6 +7,8 @@ import * as policies from './feePolicies.service.js';
 import * as structures from './feeStructures.service.js';
 import * as generation from './generation.service.js';
 import * as invoices from './invoices.service.js';
+import * as adjustments from './adjustments.service.js';
+import { regenerateStudent } from './regeneration.service.js';
 import { bulkUpdateTransportFees } from './transportFees.service.js';
 
 /** Fee setup, generation and adjustments: School Super Admin and School Admin (roles matrix). */
@@ -69,6 +71,25 @@ export function feeRoutes(ctx) {
   });
   router.get('/invoices/:id', async (req, res) => {
     res.json({ success: true, data: await invoices.getInvoice(req.tenant, req.params.id) });
+  });
+  router.post('/invoices/:id/concessions', async (req, res) => {
+    res.status(201).json({ success: true, data: await adjustments.addConcession(ctx, req.tenant, req.auth, req.params.id, req.body, requestMeta(req)) });
+  });
+  router.post('/invoices/:id/cancel', async (req, res) => {
+    res.json({ success: true, data: await adjustments.cancelInvoice(ctx, req.tenant, req.auth, req.params.id, req.body, requestMeta(req)) });
+  });
+  router.post('/concessions/:id/revoke', async (req, res) => {
+    res.json({ success: true, data: await adjustments.revokeConcession(ctx, req.tenant, req.auth, req.params.id, req.body, requestMeta(req)) });
+  });
+  router.post('/extra-charges', async (req, res) => {
+    res.status(201).json({ success: true, data: await adjustments.addExtraCharge(ctx, req.tenant, req.auth, req.body, requestMeta(req)) });
+  });
+  router.post('/generate/student', async (req, res) => {
+    const result = await regenerateStudent(ctx, req.tenant, req.auth, req.body, requestMeta(req));
+    res.status(result.dryRun ? 200 : 201).json({ success: true, data: result });
+  });
+  router.get('/students/:studentId/ledger', async (req, res) => {
+    res.json({ success: true, data: await invoices.getStudentLedger(req.tenant, req.params.studentId, req.query) });
   });
 
   return router;

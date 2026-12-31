@@ -123,53 +123,56 @@ export async function loadEnrolledStudents(tenant, year, { classIds, sectionIds,
 
 const policySnapshot = (policies) => ({ lateFee: policies.lateFee, midSessionAdmission: policies.midSessionAdmission });
 
-/** Builds the invoice and concession documents for the given plans and writes them in chunked transactions. */
-export async function insertPlans(ctx, tenant, { year, batchId, actor, plans, dueDayFor, policies }) {
+/** Builds the invoice and concession documents for the given plans and writes them inside the caller's transaction. */
+export async function writePlans(tenant, session, { year, batchId, actor, plans, dueDay, policies }) {
   const { FeeInvoice, Concession } = tenant.models;
-  for (let at = 0; at < plans.length; at += CHUNK) {
-    const chunk = plans.slice(at, at + CHUNK);
-    await withTransaction(ctx, async (session) => {
-      const first = await reserveSequence(tenant, `invoice:${year.name}`, chunk.length, { session });
-      const invoices = [];
-      const concessions = [];
-      chunk.forEach((plan, i) => {
-        const _id = new mongoose.Types.ObjectId();
-        invoices.push({
-          _id,
-          invoiceNo: `INV-${year.name}-${String(first + i).padStart(6, '0')}`,
-          kind: 'MONTHLY',
-          studentId: plan.studentId,
-          enrollmentId: plan.enrollmentId,
-          academicYearId: year._id,
-          classId: plan.classId,
-          sectionId: plan.sectionId,
-          billingPeriod: plan.period,
-          dueDate: `${plan.period}-${pad2(dueDayFor)}`,
-          lines: plan.lines,
-          ...plan.totals,
-          paidPaise: 0,
-          generationBatchId: batchId,
-          policySnapshot: policySnapshot(policies),
-          createdBy: actor.userId,
-        });
-        for (const c of plan.concessions) {
-          concessions.push({ type: 'NEW_ADMISSION', studentId: plan.studentId, invoiceId: _id, generationBatchId: batchId, approvedBy: actor.userId, ...c });
-        }
-      });
-      await FeeInvoice.insertMany(invoices, { session });
-      if (concessions.length) await Concession.insertMany(concessions, { session });
+  const first = await reserveSequence(tenant, `invoice:${year.name}`, plans.length, { session });
+  const invoices = [];
+  const concessions = [];
+  plans.forEach((plan, i) => {
+    const _id = new mongoose.Types.ObjectId();
+    invoices.push({
+      _id,
+      invoiceNo: `INV-${year.name}-${String(first + i).padStart(6, '0')}`,
+      kind: 'MONTHLY',
+      studentId: plan.studentId,
+      enrollmentId: plan.enrollmentId,
+      academicYearId: year._id,
+      classId: plan.classId,
+      sectionId: plan.sectionId,
+      billingPeriod: plan.period,
+      dueDate: `${plan.period}-${pad2(dueDay)}`,
+      lines: plan.lines,
+      ...plan.totals,
+      paidPaise: 0,
+      generationBatchId: batchId,
+      policySnapshot: policySnapshot(policies),
+      createdBy: actor.userId,
     });
+    for (const c of plan.concessions) {
+      concessions.push({ type: 'NEW_ADMISSION', studentId: plan.studentId, invoiceId: _id, generationBatchId: batchId, approvedBy: actor.userId, ...c });
+    }
+  });
+  if (invoices.length) await FeeInvoice.insertMany(invoices, { session });
+  if (concessions.length) await Concession.insertMany(concessions, { session });
+}
+
+/** Writes many plans in chunked transactions (a bulk run is too big for one). */
+export async function insertPlans(ctx, tenant, args) {
+  for (let at = 0; at < args.plans.length; at += CHUNK) {
+    const plans = args.plans.slice(at, at + CHUNK);
+    await withTransaction(ctx, (session) => writePlans(tenant, session, { ...args, plans }));
   }
 }
 
 /** Cancels everything a batch wrote (used when a run fails half way). Bills are never deleted. */
-async function compensate(tenant, batchId, reason) {
+export async function compensate(tenant, batchId, reason) {
   const now = new Date();
   await tenant.models.FeeInvoice.updateMany({ generationBatchId: batchId, isLive: true }, { $set: { isLive: false, status: 'CANCELLED', cancelledAt: now, cancelReason: reason } });
   await tenant.models.Concession.updateMany({ generationBatchId: batchId, revokedAt: null }, { $set: { revokedAt: now, revokeReason: reason } });
 }
 
-const isDuplicate = (err) => err?.code === 11000 || err?.writeErrors?.some?.((e) => e.code === 11000) || err?.cause?.code === 11000;
+export const isDuplicate = (err) => err?.code === 11000 || err?.writeErrors?.some?.((e) => e.code === 11000) || err?.cause?.code === 11000;
 
 export async function generateFees(ctx, tenant, actor, input, meta) {
   const data = parseWith(generateSchema, input);
@@ -251,7 +254,7 @@ export async function generateFees(ctx, tenant, actor, input, meta) {
     createdBy: actor.userId,
   });
   try {
-    await insertPlans(ctx, tenant, { year, batchId: batch._id, actor, plans, dueDayFor: data.dueDay, policies });
+    await insertPlans(ctx, tenant, { year, batchId: batch._id, actor, plans, dueDay: data.dueDay, policies });
   } catch (err) {
     await compensate(tenant, batch._id, 'Generation failed');
     await tenant.models.FeeGenerationBatch.updateOne({ _id: batch._id }, { $set: { status: 'FAILED', failureReason: String(err.message).slice(0, 300) } });

@@ -97,3 +97,65 @@ export async function getInvoice(tenant, id) {
     concessions: concessions.map((c) => ({ id: String(c._id), type: c.type, headName: c.headName ?? null, amountPaise: c.amountPaise, percentBp: c.percentBp ?? null, reason: c.reason ?? null, revoked: Boolean(c.revokedAt), createdAt: c.createdAt })),
   });
 }
+
+const ledgerSchema = z.object({ academicYearId: objectId.optional(), upTo: z.string().regex(PERIOD_PATTERN).optional() });
+
+/**
+ * One student's fee ledger for a session (the Collect Fee page): every live bill with its late fee and
+ * hand-made concessions, and totals "up to" a month (billed till then, paid, remaining).
+ */
+export async function getStudentLedger(tenant, studentId, query) {
+  const f = parseWith(ledgerSchema, query);
+  if (!/^[a-f0-9]{24}$/i.test(String(studentId))) throw Errors.notFound('Student not found');
+  const { Student, StudentEnrollment, FeeInvoice, Concession, SchoolClass, Section } = tenant.models;
+  const student = await Student.findOne({ _id: studentId, deletedAt: null }).lean();
+  if (!student) throw Errors.notFound('Student not found');
+  const year = await resolveYear(tenant, f.academicYearId);
+  const upTo = f.upTo ?? todayIST().slice(0, 7);
+
+  const [enrollment, invoices, policies] = await Promise.all([
+    StudentEnrollment.findOne({ studentId: student._id, academicYearId: year._id }).lean(),
+    FeeInvoice.find({ studentId: student._id, academicYearId: year._id, isLive: true }).sort({ billingPeriod: 1, invoiceNo: 1 }).lean(),
+    getFeePolicies(tenant),
+  ]);
+  const [cls, section, concessions] = await Promise.all([
+    enrollment ? SchoolClass.findById(enrollment.classId, { name: 1 }).lean() : null,
+    enrollment ? Section.findById(enrollment.sectionId, { name: 1 }).lean() : null,
+    Concession.find({ invoiceId: { $in: invoices.map((i) => i._id) }, revokedAt: null }).sort({ createdAt: 1 }).lean(),
+  ]);
+  const concessionsOf = new Map();
+  for (const c of concessions) {
+    const list = concessionsOf.get(String(c.invoiceId)) ?? [];
+    list.push({ id: String(c._id), type: c.type, headName: c.headName ?? null, amountPaise: c.amountPaise, percentBp: c.percentBp ?? null, reason: c.reason ?? null, revoked: false, createdAt: c.createdAt });
+    concessionsOf.set(String(c.invoiceId), list);
+  }
+
+  const items = invoices.map((i) => invoiceView(i, { lateFee: lateFeeOf(i, policies), concessions: concessionsOf.get(String(i._id)) ?? [] }));
+  const upToItems = items.filter((i) => i.billingPeriod <= upTo);
+  const total = (list, key) => list.reduce((s, i) => s + i[key], 0);
+  return {
+    student: {
+      id: String(student._id),
+      name: [student.firstName, student.lastName].filter(Boolean).join(' '),
+      admissionNo: student.admissionNo,
+      status: student.status,
+      guardianName: student.guardian?.name ?? null,
+      guardianPhone: student.guardian?.phone ?? null,
+      className: cls?.name ?? null,
+      sectionName: section?.name ?? null,
+    },
+    academicYear: { id: String(year._id), name: year.name },
+    upTo,
+    items,
+    totals: {
+      billedPaise: total(upToItems, 'grossPaise'),
+      concessionPaise: total(upToItems, 'concessionPaise'),
+      paidPaise: total(upToItems, 'paidPaise'),
+      balancePaise: total(upToItems, 'balancePaise'),
+      lateFeePaise: upToItems.reduce((s, i) => s + i.lateFee.lateFeePaise, 0),
+      outstandingPaise: total(items, 'balancePaise'),
+    },
+    // The advance-credit wallet arrives with payments (Phase 5).
+    creditBalancePaise: 0,
+  };
+}
