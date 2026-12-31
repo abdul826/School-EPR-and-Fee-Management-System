@@ -4,11 +4,11 @@ Multi-school School ERP: **one shared application, one MongoDB database per scho
 
 - Original reference docs: [`docs/`](docs/) (unchanged)
 - Corrected specifications: [`docs/implementation/`](docs/implementation/)
-- Decisions: [`architecture_decisions.md`](architecture_decisions.md) · Progress: [`development_progress.md`](development_progress.md) · Tests: [`test_results.md`](test_results.md)
+- Decisions: [`architecture_decisions.md`](architecture_decisions.md) Â· Progress: [`development_progress.md`](development_progress.md) Â· Tests: [`test_results.md`](test_results.md)
 
 ## Local development
 
-Prerequisites: Node ≥ 20.19, Docker Desktop.
+Prerequisites: Node â‰¥ 20.19, Docker Desktop.
 
 ```bash
 npm install                      # installs workspaces (server, client)
@@ -16,7 +16,8 @@ npm run infra:up                 # MongoDB 7 (replica set rs0) + Redis 7 with pe
 cp server/.env.example server/.env
 npm run tenant:create -w server -- --slug school-a --name "Alpha Public School" \
   --admin-name "Alpha Owner" --admin-email owner@alpha.test   # password via TENANT_ADMIN_PASSWORD or prompt
-npm run dev:server               # http://localhost:5000
+npm run dev:server               # API on http://localhost:5000
+npm run dev:client               # UI on http://school-a.localhost:5173 (proxies /api to the API)
 curl http://school-a.localhost:5000/api/v1/tenant/context
 npm test                         # runs against the Docker MongoDB/Redis
 ```

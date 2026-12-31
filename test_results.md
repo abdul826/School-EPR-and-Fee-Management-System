@@ -23,3 +23,30 @@ Only results of commands that were actually executed are recorded here.
 - `GET /api/v1/health/ready` → `{mongo: up, redis: up}`.
 - `GET /api/v1/tenant/context` with Host `school-a.localhost` → Alpha branding; `http://school-b.localhost:5000` → Beta branding.
 - Host `unknown.localhost` → `404 TENANT_NOT_FOUND`; `X-Tenant-Slug: erp_platform` → `404 TENANT_NOT_FOUND`.
+
+## 2026-12-31 — Milestone M1.5 (Client scaffold & Staff Console shell)
+
+**Stack verified:** React 18.3.1, react-dom 18.3.1, react-router 7.18.8 (v8 requires React 19 → rejected), Vite 8.4.6, Tailwind 4.3.5, radix-ui 1.10.1, Redux Toolkit 2.17, Axios 1.23.
+**Command:** `npm test` (root → both workspaces), `npx vite build`.
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/lib/format.test.js` — `en-IN` currency from paise, monogram | 4 | ✅ Pass |
+| `client/src/App.test.jsx` — branding load, verified menu order, active link, placeholder honesty, Help drawer (+ no React ref warnings), root redirect, single request under StrictMode, invalid colour ignored, TENANT_NOT_FOUND / SUSPENDED / REQUIRED screens, network retry | 10 | ✅ Pass |
+| Server suites (re-run, unchanged) | 33 | ✅ Pass |
+| **Total** | **47** | **47 passed, 0 failed** |
+
+Production build: ✅ `dist/` 387.6 kB JS (129.8 kB gzip), 22.3 kB CSS.
+
+### Defects found and fixed in this milestone
+1. **React 18 ref bug in shadcn components** (found in browser console): upstream shadcn templates assume React 19 ref-as-prop; `Button` (as Radix trigger) and `SheetOverlay` (inside Radix Portal) did not receive refs. Fixed with `forwardRef`; regression test fails without the fix (verified by temporarily reverting).
+2. **Duplicate `/tenant/context` request** under React StrictMode (found via browser network check). Fixed with a thunk `condition` guard; covered by test.
+3. **Mobile menu close button invisible** on the dark sidebar and light scrollbar on dark nav — styling fixed (visual check).
+4. **Root workspace `package.json` written with a UTF-8 BOM** by PowerShell broke npm workspace detection — rewritten without BOM.
+
+### Manual browser verification (API + Vite dev server)
+- `http://school-a.localhost:5173/` → redirects to `/console/dashboard`, title "Alpha Public School", sidebar monogram "AS", 27 menu items in the documented order.
+- `http://school-b.localhost:5173/console/students` (1366×800) → "Beta Convent School" branding, Students active, desktop sidebar layout matches screenshot tokens.
+- Mobile width: hamburger opens the menu sheet; Help (मदद) drawer shows page-specific help and moves focus to Close.
+- `http://no-such-school.localhost:5173/` → "School not found" screen with request reference.
+- Network: exactly 1 `/api/v1/tenant/context` request per page load.

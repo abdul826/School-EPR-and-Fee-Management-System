@@ -5,7 +5,8 @@
   "description": "Multi-school School ERP & Fee Management SaaS (database-per-school).",
   "type": "module",
   "workspaces": [
-    "server"
+    "server",
+    "client"
   ],
   "scripts": {
     "infra:up": "docker compose up -d --wait",
