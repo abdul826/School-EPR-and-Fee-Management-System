@@ -8,3 +8,4 @@ import './AdmissionApplication.js';
 import './AcademicYear.js';
 import './AcademicStructure.js';
 import './Staff.js';
+import './Transport.js';

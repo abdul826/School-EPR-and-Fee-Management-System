@@ -10,7 +10,13 @@ export function routeApi(api, handlers) {
     calls.push({ method: verb, url, data, params });
     const handler = handlers[`${verb} ${url}`] ?? handlers[`${verb} ${url.replace(/\/[a-f0-9]{24}(?=\/|$)/g, '/:id')}`];
     if (!handler) throw new Error(`Unmocked API call: ${verb} ${url}`);
-    return { data: await handler({ data, params, url }) };
+    try {
+      return { data: await handler({ data, params, url }) };
+    } catch (error) {
+      // Surface mistakes inside a handler instead of letting them look like network errors.
+      if (!error?.response && process.env.DEBUG_API_MOCK) console.error(error);
+      throw error;
+    }
   };
   api.get.mockImplementation((url, config) => dispatch('get', url, undefined, config?.params));
   api.post.mockImplementation((url, data) => dispatch('post', url, data));

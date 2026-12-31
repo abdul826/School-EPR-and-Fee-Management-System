@@ -209,3 +209,11 @@ Live check (demo-school): session 2026-27 (current), 13 classes Nursery → Clas
 | `server/tests/staff.integration.test.js` — auto `EMP-0001` codes, custom codes unique (case-insensitive), validation (type, phone, paise integer, real date); type filter, regex-safe search, edit + clear optional field; teacher Give Access → one-time password → phone login with `mustChangePassword`, `users.staffId` link, changing the staff mobile moves the login, re-issuing ends old sessions; refused for non-teaching / no contact / mobile used by another login; cannot drop the last contact or switch to non-teaching while a login is active; deactivating ends sessions immediately; revoke; class teacher must be an active teacher; admins only; School B cannot read or grant School A staff | 7 | ✅ |
 | `client/src/staff.test.jsx` — add teacher (₹35,000.50 → 3500050 paise), Give Access one-time password, login badges; client validation | 2 | ✅ |
 | **Totals** | **131 server + 60 client** | **all passed** |
+## 2026-12-31 — Milestone M3.3 (Transport masters)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/transport.integration.test.js` — buses (registration upper-cased, driver mobile normalised, capacity bounds, duplicate name 409, clearing optional fields); stoppages linked only to active buses, fee as non-negative integer paise, unlinking; modes as master list (duplicate 409, sorted); admin-only; School B isolation | 4 | ✅ |
+| `client/src/transport.test.jsx` — add bus, invalid fee message, stoppage with ₹800 → 80000 paise and bus link | 1 | ✅ |
+
+Decision: the demo says modes of transport are *added* in the master, so modes are a per-school list (not a hard-coded enum as in `docs/07`).

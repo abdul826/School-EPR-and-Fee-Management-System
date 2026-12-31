@@ -16,7 +16,7 @@ const unwrap = (response) => response.data;
 export const erpApi = createApi({
   reducerPath: 'erpApi',
   baseQuery: axiosBaseQuery,
-  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff'],
+  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport'],
   endpoints: (build) => ({
     publicSchoolInfo: build.query({
       query: () => ({ url: '/public/school-info' }),
@@ -167,6 +167,22 @@ export const erpApi = createApi({
       transformResponse: unwrap,
       invalidatesTags: ['Staff'],
     }),
+
+    transportList: build.query({
+      query: ({ kind, includeInactive = false }) => ({ url: `/transport/${kind}`, params: includeInactive ? { includeInactive: 'true' } : undefined }),
+      transformResponse: unwrap,
+      providesTags: (_r, _e, { kind }) => [{ type: 'Transport', id: kind }],
+    }),
+    createTransport: build.mutation({
+      query: ({ kind, ...body }) => ({ url: `/transport/${kind}`, method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: (_r, _e, { kind }) => [{ type: 'Transport', id: kind }],
+    }),
+    updateTransport: build.mutation({
+      query: ({ kind, id, ...body }) => ({ url: `/transport/${kind}/${id}`, method: 'patch', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: (_r, _e, { kind }) => [{ type: 'Transport', id: kind }],
+    }),
   }),
 });
 
@@ -200,4 +216,7 @@ export const {
   useUpdateStaffMutation,
   useGrantTeacherAccessMutation,
   useRevokeTeacherAccessMutation,
+  useTransportListQuery,
+  useCreateTransportMutation,
+  useUpdateTransportMutation,
 } = erpApi;

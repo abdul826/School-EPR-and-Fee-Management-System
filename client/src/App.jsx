@@ -23,6 +23,7 @@ const SettingsPage = named(() => import('@/pages/console/SettingsPage'), 'Settin
 const SubjectsPage = named(() => import('@/pages/console/SubjectsPage'), 'SubjectsPage');
 const TeachersPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'TeachersPage');
 const StaffPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'StaffPage');
+const TransportPage = named(() => import('@/pages/console/TransportPage'), 'TransportPage');
 
 /** Console pages that are implemented; every other menu item shows the honest placeholder. */
 const consolePages = {
@@ -33,6 +34,7 @@ const consolePages = {
   subjects: SubjectsPage,
   teachers: TeachersPage,
   staff: StaffPage,
+  transport: TransportPage,
 };
 
 function consolePage(item) {
