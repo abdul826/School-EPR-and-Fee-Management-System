@@ -13,6 +13,7 @@ import {
   useUpdateAcademicSettingsMutation,
   useUpdateClassMutation,
   useUpdateSectionMutation,
+  useStaffQuery,
 } from '@/api/erpApi';
 import { selectUser } from '@/store/authSlice';
 import { Button } from '@/components/ui/button';
@@ -161,23 +162,38 @@ function RenameDialog({ target, onClose }) {
   const [updateSection] = useUpdateSectionMutation();
   const { error, run } = useAction();
   const [name, setName] = useState(target?.name ?? '');
-  const mutate = target?.kind === 'class' ? updateClass : updateSection;
+  const isSection = target?.kind === 'section';
+  const [teacherId, setTeacherId] = useState(target?.classTeacherId ?? '');
+  const { data: teachers = [] } = useStaffQuery({ staffType: 'TEACHING' }, { skip: !isSection });
+  const mutate = isSection ? updateSection : updateClass;
   return (
     <Dialog open={Boolean(target)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
-        <DialogTitle>Rename {target?.kind}</DialogTitle>
+        <DialogTitle>{isSection ? 'Edit section' : 'Rename class'}</DialogTitle>
         <DialogDescription>Existing records keep pointing to this {target?.kind}; only the name changes.</DialogDescription>
         <form
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            run(mutate({ id: target.id, name }), onClose);
+            run(mutate({ id: target.id, name, ...(isSection ? { classTeacherId: teacherId || null } : {}) }), onClose);
           }}
         >
           {error && <Alert>{error}</Alert>}
           <FormField label="Name" required>
             <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={target?.kind === 'class' ? 40 : 20} autoFocus />
           </FormField>
+          {isSection && (
+            <FormField label="Class teacher" hint="Teachers see and report students of their own section.">
+              <Select value={teacherId} onChange={(e) => setTeacherId(e.target.value)}>
+                <option value="">Not assigned</option>
+                {teachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.fullName}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
@@ -247,7 +263,7 @@ function ClassesCard({ classes, isLoading }) {
                 {c.sections.map((s) => (
                   <span key={s.id} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${s.isActive ? '' : 'text-muted-foreground line-through'}`}>
                     {s.name}
-                    <button className="text-muted-foreground hover:text-foreground" onClick={() => setRenaming({ kind: 'section', id: s.id, name: s.name })} aria-label={`Rename section ${s.name} of ${c.name}`}>
+                    <button className="text-muted-foreground hover:text-foreground" onClick={() => setRenaming({ kind: 'section', id: s.id, name: s.name, classTeacherId: s.classTeacherId })} aria-label={`Edit section ${s.name} of ${c.name}`}>
                       <Pencil className="size-3" />
                     </button>
                     <button

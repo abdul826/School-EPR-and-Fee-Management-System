@@ -21,6 +21,8 @@ const AdmissionsPage = named(() => import('@/pages/console/AdmissionsPage'), 'Ad
 const OfficeLoginsPage = named(() => import('@/pages/console/OfficeLoginsPage'), 'OfficeLoginsPage');
 const SettingsPage = named(() => import('@/pages/console/SettingsPage'), 'SettingsPage');
 const SubjectsPage = named(() => import('@/pages/console/SubjectsPage'), 'SubjectsPage');
+const TeachersPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'TeachersPage');
+const StaffPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'StaffPage');
 
 /** Console pages that are implemented; every other menu item shows the honest placeholder. */
 const consolePages = {
@@ -29,6 +31,8 @@ const consolePages = {
   'office-logins': OfficeLoginsPage,
   settings: SettingsPage,
   subjects: SubjectsPage,
+  teachers: TeachersPage,
+  staff: StaffPage,
 };
 
 function consolePage(item) {

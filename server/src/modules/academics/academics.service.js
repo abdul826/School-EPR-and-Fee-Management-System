@@ -121,8 +121,8 @@ const updateClassSchema = z
 const reorderSchema = z.object({ classIds: z.array(objectId).min(1).max(100) });
 const createSectionSchema = z.object({ name: sectionName });
 const updateSectionSchema = z
-  .object({ name: sectionName.optional(), isActive: z.boolean().optional() })
-  .refine((v) => v.name !== undefined || v.isActive !== undefined, 'Nothing to update');
+  .object({ name: sectionName.optional(), isActive: z.boolean().optional(), classTeacherId: objectId.nullable().optional() })
+  .refine((v) => v.name !== undefined || v.isActive !== undefined || v.classTeacherId !== undefined, 'Nothing to update');
 
 function uniqueKeys(names, label) {
   const keys = names.map(keyOf);
@@ -261,6 +261,13 @@ export async function updateSection(tenant, actor, id, input, meta) {
   const update = {};
   if (data.name !== undefined) Object.assign(update, { name: data.name, nameKey: keyOf(data.name) });
   if (data.isActive !== undefined) update.isActive = data.isActive;
+  if (data.classTeacherId !== undefined) {
+    if (data.classTeacherId) {
+      const teacher = await tenant.models.Staff.findOne({ _id: data.classTeacherId, staffType: 'TEACHING', isActive: true }).lean();
+      if (!teacher) throw Errors.validation([{ path: 'classTeacherId', message: 'Choose an active teacher' }]);
+    }
+    update.classTeacherId = data.classTeacherId;
+  }
   let updated;
   try {
     updated = await Section.findOneAndUpdate({ _id: section._id }, { $set: update }, { returnDocument: 'after' }).lean();
@@ -268,7 +275,10 @@ export async function updateSection(tenant, actor, id, input, meta) {
     if (isDuplicate(err)) throw Errors.conflict('A section with this name already exists in the class');
     throw err;
   }
-  await audit(tenant, actor, meta, 'SECTION_UPDATED', 'Section', section._id, { before: { name: section.name, isActive: section.isActive }, after: update });
+  await audit(tenant, actor, meta, 'SECTION_UPDATED', 'Section', section._id, {
+    before: { name: section.name, isActive: section.isActive, classTeacherId: section.classTeacherId ? String(section.classTeacherId) : null },
+    after: update,
+  });
   return sectionView(updated);
 }
 

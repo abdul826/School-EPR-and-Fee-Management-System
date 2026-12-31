@@ -202,3 +202,10 @@ Baseline: PR #1 merged to `main` (`b674b44`); `npm test` on merged main → 111 
 | **Totals** | **124 server + 58 client = 182** | **182 passed** |
 
 Live check (demo-school): session 2026-27 (current), 13 classes Nursery → Class 10 each with sections A, B, final class = Class 10, subjects English/Hindi/Mathematics. `tenant:sync-indexes` created the new collections in all 3 local school DBs.
+## 2026-12-31 — Milestone M3.2 (Teachers & staff)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/staff.integration.test.js` — auto `EMP-0001` codes, custom codes unique (case-insensitive), validation (type, phone, paise integer, real date); type filter, regex-safe search, edit + clear optional field; teacher Give Access → one-time password → phone login with `mustChangePassword`, `users.staffId` link, changing the staff mobile moves the login, re-issuing ends old sessions; refused for non-teaching / no contact / mobile used by another login; cannot drop the last contact or switch to non-teaching while a login is active; deactivating ends sessions immediately; revoke; class teacher must be an active teacher; admins only; School B cannot read or grant School A staff | 7 | ✅ |
+| `client/src/staff.test.jsx` — add teacher (₹35,000.50 → 3500050 paise), Give Access one-time password, login badges; client validation | 2 | ✅ |
+| **Totals** | **131 server + 60 client** | **all passed** |

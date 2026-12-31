@@ -41,7 +41,7 @@ Scope change: Give Access → Phase 3 (ADR-025).
 | Milestone | Status | Notes |
 |---|---|---|
 | M3.1 Academic masters (sessions with one current, classes with promotion order, sections, subjects, final class + session start month) | Completed | 124 server + 58 client tests; Settings → Academic setup, Subjects page |
-| M3.2 Teachers & staff + teacher access | Planned | |
+| M3.2 Teachers & staff directory (auto employee codes, salary in paise), teacher Give Access (one-time password, login follows staff record, revoke), class teacher per section | Completed | 131 server + 60 client tests |
 | M3.3 Transport masters | Planned | |
 | M3.4 Students + enrollments, filters, roll numbers, admission → student | Planned | Q-13 admission no. |
 | M3.5 Import / export / bulk add | Planned | |

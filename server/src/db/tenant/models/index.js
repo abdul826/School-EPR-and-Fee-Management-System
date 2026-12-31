@@ -7,3 +7,4 @@ import './Counter.js';
 import './AdmissionApplication.js';
 import './AcademicYear.js';
 import './AcademicStructure.js';
+import './Staff.js';

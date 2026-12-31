@@ -16,7 +16,7 @@ const unwrap = (response) => response.data;
 export const erpApi = createApi({
   reducerPath: 'erpApi',
   baseQuery: axiosBaseQuery,
-  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings'],
+  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff'],
   endpoints: (build) => ({
     publicSchoolInfo: build.query({
       query: () => ({ url: '/public/school-info' }),
@@ -141,6 +141,32 @@ export const erpApi = createApi({
       transformResponse: unwrap,
       invalidatesTags: ['AcademicSettings'],
     }),
+
+    staff: build.query({
+      query: (params) => ({ url: '/staff', params }),
+      transformResponse: unwrap,
+      providesTags: ['Staff'],
+    }),
+    createStaff: build.mutation({
+      query: (body) => ({ url: '/staff', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Staff'],
+    }),
+    updateStaff: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/staff/${id}`, method: 'patch', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Staff'],
+    }),
+    grantTeacherAccess: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/staff/${id}/access`, method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Staff'],
+    }),
+    revokeTeacherAccess: build.mutation({
+      query: (id) => ({ url: `/staff/${id}/access`, method: 'delete' }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Staff'],
+    }),
   }),
 });
 
@@ -169,4 +195,9 @@ export const {
   useUpdateSubjectMutation,
   useAcademicSettingsQuery,
   useUpdateAcademicSettingsMutation,
+  useStaffQuery,
+  useCreateStaffMutation,
+  useUpdateStaffMutation,
+  useGrantTeacherAccessMutation,
+  useRevokeTeacherAccessMutation,
 } = erpApi;
