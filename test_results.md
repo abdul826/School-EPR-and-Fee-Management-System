@@ -97,3 +97,15 @@ Refactor: school login now uses the shared `verifyLoginAttempt` helper (same loc
 | Client suites | 14 | ✅ 14 passed |
 
 Mutation check: removing `requireRole('SCHOOL_SUPER_ADMIN')` → 1 test failed ✅ (restored).
+## 2026-12-31 — Milestone M2.4 (Public site API, admissions queue, branding settings)
+
+**Command:** `npm test` (root).
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/admissions.integration.test.js` — SCH_SUPER updates branding + public-site content (normalised phone/email/short code; audit lists only changed fields; `/tenant/context` reflects it); settings validation (colour, https-only logo URL, ≤8 highlights, phone); SCH_ADMIN read-only, TEACHER 403; anonymous `/public/school-info` without internal fields; `409 ADMISSIONS_CLOSED`; anonymous submission without CSRF, per-school numbering `APP-YYYY-00001`…; stored phone E.164, email lowercased, IP only as hash; validation (name, phone, future DOB, email, gender); honeypot silently dropped; 5/hour per IP per school (School B unaffected); queue requires staff role; search by name/phone digits, status filter, `byStatus` counts, regex-safe search; workflow NEW→CONTACTED→APPROVED with history + audit, illegal moves 409, rejection needs a reason; School B cannot read/update School A's application by id | 13 | ✅ Pass |
+| All server suites | 98 | ✅ 98 passed |
+| Client suites | 14 | ✅ 14 passed |
+
+Mutation check: removing the status-transition guard → 1 test failed ✅ (restored).
+`npm run tenant:sync-indexes -w server` → `counters` and `admission_applications` created in both local school DBs.

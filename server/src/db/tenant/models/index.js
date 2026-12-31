@@ -3,3 +3,5 @@ import './SchoolSettings.js';
 import './User.js';
 import './AuditLog.js';
 import './RefreshSession.js';
+import './Counter.js';
+import './AdmissionApplication.js';
