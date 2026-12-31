@@ -224,3 +224,14 @@ Decision: the demo says modes of transport are *added* in the master, so modes a
 | `server/tests/students.integration.test.js` — create with first enrollment in the current session; generated `ADM-2026-0001` (short-code / configured prefix `APS`), manual numbers unique case-insensitively, generator skips manually taken numbers; validation incl. class–section pairing and other-school section ids; transport references + fee defaulted from stoppage; `NO_CURRENT_SESSION`; list ordered by class/section/roll with Boys/Girls summary; filters class, gender, category, sub-category, transport, name/guardian/phone/full-name/admission-no search, regex-safe, new/old admissions; pagination; teacher sees only own section (list, detail 404, writes 403); edit + clear fields, audited admission-number change, duplicate 409, required guardian fields; section move + per-section unique roll number 409; class without that section 400; alphabetical roll numbers 1..n; academic history; approved application → student once (pre-filled name split, DOB, guardian), not before approval, not twice; School B cannot read/change School A students | 15 | ✅ |
 | `client/src/students.test.jsx` — list + summary, filter params, details drawer with history; add-student validation, server field error mapping, payload (₹1500.50 → 150050 paise, no admission no. when empty); teachers kept out of the console | 3 | ✅ |
 | **Totals** | **150 server + 64 client** | **all passed** |
+## 2026-12-31 — Milestone M3.5 (Import / export / bulk add)
+
+New server dependency: `pdfkit@0.21.0` (mandated stack; ESM import smoke-tested).
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/studentTransfer.integration.test.js` — CSV parser (quotes, escaped quotes, CRLF, BOM, unterminated quote) and formula-injection neutralisation on export; import reports every row problem (duplicate in file, unknown class/section, invalid date/phone/dues) with CSV line numbers and writes nothing; dry run then import in one transaction with normalisation (`F`→FEMALE, `gen`→GENERAL, DD/MM/YYYY dates, rupees→paise, class/section names case-insensitive); duplicates against existing admission/roll numbers; own JSON export re-imports; malformed JSON/CSV 400; >1000 rows 400; bulk add to a section; CSV export headers/filters/filename; PDF export starts with `%PDF-`; export audited; teacher 403; other school sees nothing | 11 | ✅ |
+| `client/src/studentTransfer.test.jsx` — check → errors → clean check → import (dryRun true/true/false, file content sent); export with current filters; bulk add payload | 3 | ✅ |
+
+Fixed: client tests could time out on the first lazy-loaded page compile (flaky) → Testing Library `asyncUtilTimeout` 3 s.
+Decision: transport details are not part of import (set per student after import); documented in the import dialog columns.

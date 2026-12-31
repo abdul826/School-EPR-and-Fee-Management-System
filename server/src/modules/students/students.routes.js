@@ -1,8 +1,9 @@
 import { Router } from 'express';
-import { requestMeta } from '../../lib/audit.js';
+import { auditTenant, requestMeta } from '../../lib/audit.js';
 import { csrfProtection } from '../../auth/csrf.js';
 import { authenticate, requireRole } from '../../middleware/authenticate.js';
 import * as students from './students.service.js';
+import { bulkAddStudents, exportStudents, importStudents } from './studentTransfer.service.js';
 
 /**
  * Students (FR-006…FR-010). Admins read and write; teachers read the students of
@@ -24,6 +25,24 @@ export function studentRoutes(ctx) {
   );
   router.post('/roll-numbers', staff, async (req, res) =>
     res.json({ success: true, data: await students.assignRollNumbers(ctx, req.tenant, req.auth, req.body, meta(req)) })
+  );
+  router.get('/export', staff, async (req, res) => {
+    const file = await exportStudents(req.tenant, req.auth, req.query);
+    await auditTenant(req.tenant, meta(req), {
+      action: 'STUDENTS_EXPORTED',
+      actorId: req.auth.userId,
+      actorRole: req.auth.role,
+      entityType: 'Student',
+      metadata: { format: req.query.format ?? 'csv', count: file.count },
+    });
+    res.set({ 'Content-Type': file.contentType, 'Content-Disposition': `attachment; filename="${file.filename}"`, 'Cache-Control': 'no-store' });
+    res.send(file.body);
+  });
+  router.post('/import', staff, async (req, res) =>
+    res.json({ success: true, data: await importStudents(ctx, req.tenant, req.auth, req.body, meta(req)) })
+  );
+  router.post('/bulk', staff, async (req, res) =>
+    res.json({ success: true, data: await bulkAddStudents(ctx, req.tenant, req.auth, req.body, meta(req)) })
   );
   router.get('/:id', readers, async (req, res) => res.json({ success: true, data: await students.getStudent(req.tenant, req.auth, req.params.id) }));
   router.patch('/:id', staff, async (req, res) =>

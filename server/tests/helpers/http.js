@@ -45,6 +45,19 @@ export class BrowserClient {
     return this.send('get', path, undefined, headers);
   }
 
+  /** GET that buffers the body (PDF / binary downloads). */
+  async getBinary(path) {
+    let req = request(this.app).get(path).set('Host', this.host);
+    if (this.jar.size) req = req.set('Cookie', [...this.jar].map(([k, v]) => `${k}=${v}`).join('; '));
+    const res = await req.buffer(true).parse((r, cb) => {
+      const chunks = [];
+      r.on('data', (c) => chunks.push(c));
+      r.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    this.absorb(res);
+    return res;
+  }
+
   post(path, body = {}, headers) {
     return this.send('post', path, body, headers);
   }

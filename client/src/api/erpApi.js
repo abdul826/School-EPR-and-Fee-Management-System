@@ -219,6 +219,16 @@ export const erpApi = createApi({
       transformResponse: unwrap,
       invalidatesTags: ['Students', 'Admissions'],
     }),
+    importStudents: build.mutation({
+      query: (body) => ({ url: '/students/import', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: (result) => (result?.imported ? ['Students'] : []),
+    }),
+    bulkAddStudents: build.mutation({
+      query: (body) => ({ url: '/students/bulk', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: (result) => (result?.imported ? ['Students'] : []),
+    }),
   }),
 });
 
@@ -262,4 +272,6 @@ export const {
   useUpdateEnrollmentMutation,
   useAssignRollNumbersMutation,
   useConvertApplicationMutation,
+  useImportStudentsMutation,
+  useBulkAddStudentsMutation,
 } = erpApi;
