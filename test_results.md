@@ -157,3 +157,18 @@ Build: ✅ route-level code splitting — main chunk 604 kB → 402 kB (no size 
 ### Defects found and fixed
 - API dev server restarted mid-test because `node --watch` reacts to `node_modules` changes during `npm install` (one 502) — environmental, no code change.
 - Redundant `/auth/me` + refresh 401s after logout — fixed by clearing the CSRF cookie on logout and skipping session checks without it.
+## 2026-12-31 — Milestone M2.7 (Platform Console client)
+
+**Command:** `npx vitest run` (client), `npx vite build`.
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/platform/platform.test.jsx` — platform host detection; platform host never requests `/tenant/context`; neutral branding; platform login (wrong password message, `ensureCsrf('/platform/auth')`); schools table with database name and school URL; onboarding with auto-suggested address, exact request payload, one-time password + school link; reserved address rejected client-side; suspension requires a reason (PATCH payload checked); audit log rendering; sign out; slug suggestion (30-char cap) | 9 | ✅ Pass |
+| All client suites | 54 | ✅ 54 passed |
+
+Build: ✅ Platform console is a separate lazy chunk (`PlatformApp` 7.4 kB) — school users never download it.
+
+### Live end-to-end
+- `http://platform.localhost:5173` → "School ERP Platform" sign-in → Schools: `demo-school`, `school-b`, `school-a` with their database names.
+- Suspend *Demo Public School* with a reason → `http://demo-school.localhost:5173` shows **School account suspended** (with request reference) → Activate → public site back.
+- Audit log lists `SCHOOL_STATUS_CHANGED` (both directions, with reason), `PLATFORM_LOGIN`, `SCHOOL_ONBOARDED`, `PLATFORM_ADMIN_CREATED` with actor and IP.

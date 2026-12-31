@@ -4,8 +4,10 @@ import { selectBranding } from '@/store/tenantSlice';
 import { initials } from '@/lib/format';
 
 /** Centered, school-branded card used by login and password screens. */
-export function AuthShell({ title, subtitle, children, footer }) {
-  const branding = useSelector(selectBranding);
+export function AuthShell({ title, subtitle, children, footer, brand }) {
+  const tenantBranding = useSelector(selectBranding);
+  // `brand` overrides the school branding (used by the platform console).
+  const branding = brand ?? tenantBranding;
   const code = branding?.shortCode || initials(branding?.name, 'S');
   return (
     <main className="flex min-h-screen flex-col items-center justify-center px-4 py-10">

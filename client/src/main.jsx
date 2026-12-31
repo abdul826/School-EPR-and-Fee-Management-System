@@ -3,14 +3,14 @@ import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router';
 import { createStore } from '@/store';
-import { AppRoutes } from '@/App';
+import { Root } from '@/Root';
 import './index.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <Provider store={createStore()}>
       <BrowserRouter>
-        <AppRoutes />
+        <Root />
       </BrowserRouter>
     </Provider>
   </StrictMode>
