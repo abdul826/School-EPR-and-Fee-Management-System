@@ -48,7 +48,7 @@ All 12 decisions recorded (roadmap §"Business Decisions", PRD §4, ADR-016…02
 |---|---|
 | Production Razorpay partner onboarding | Deferred (Q-11) — test mode only |
 | Production WhatsApp (school-owned WABA) | Deferred (Q-12) — sandbox only |
-| `Undo Services` | Deferred (Q-02) — scope to be verified in Student Management phase |
+| `Undo Services` | Decided (Q-02, ADR-027) — undo a Promote Class batch; built in Phase 3 |
 
 ## Known limitations (current)
 - Staff Console pages are honest placeholders ("planned for Phase N"); no fake data is displayed.

@@ -52,7 +52,7 @@ Every policy change is audited; invoices store a snapshot of the policy used.
 
 **ADR-021 Restore approval split.** "Bring back deleted data" — School Super Admin. "Replace everything" — School Super Admin creates a restore request; Platform Super Admin approves; the job runs only after approval with a pre-restore snapshot (Q-04).
 
-**ADR-022 External integrations stay in test/sandbox.** Razorpay TEST MODE only; production Technology Partner onboarding deferred (Q-11). WhatsApp sandbox/test mode; production model = school-owned WhatsApp Business accounts with per-school encrypted credentials (Q-12). `Undo Services` (Q-02) deferred — not implemented until its scope is verified.
+**ADR-022 External integrations stay in test/sandbox.** Razorpay TEST MODE only; production Technology Partner onboarding deferred (Q-11). WhatsApp sandbox/test mode; production model = school-owned WhatsApp Business accounts with per-school encrypted credentials (Q-12). `Undo Services` (Q-02) — see ADR-027.
 
 ---
 
@@ -65,3 +65,5 @@ Every policy change is audited; invoices store a snapshot of the policy used.
 **ADR-025 Give Access moved to Phase 3.** Provisioning student/parent/teacher logins needs the `students` and `staff` collections (Phase 3). Phase 2 delivers the auth core that already enforces Q-03 (`mustChangePassword` blocks every API except `/auth/me`, `/auth/change-password`, `/auth/logout`).
 
 **ADR-026 Client session handling.** The SPA never sees tokens: it reads only the `erp_csrf` cookie and echoes it in `X-CSRF-Token` on unsafe requests. A 401 triggers one shared `POST /auth/refresh` (`/platform/auth/refresh` for platform calls) and a single retry; no refresh is attempted for auth endpoints or when the CSRF cookie is absent. Route guards (`RequireAuth`) enforce sign-in, `mustChangePassword` and roles; the server remains the authority (every API re-checks). Post-login redirects accept only same-app paths. Forms use React Hook Form + Zod mirroring server rules; server validation errors are mapped back onto fields.
+
+**ADR-027 `Undo Services` = undo a promotion batch (Q-02, decided 2026-12-31).** The *Undo Services* button next to *Promote Class* (IMG-04) reverts a promotion done by mistake, as narrated in the demo (Segment 04). Each Promote Class action creates a `promotion_batches` record listing every student's old and new enrollment; undo works on the newest batch of a class/section first, runs in a transaction, deletes the batch's new enrollments and re-opens the previous ones (retained and passed-out students included), and is refused with `409` while any new-year record (invoice, payment, attendance, marks) references those enrollments. A reason is mandatory and the action is audited. Transport and fee changes are not part of this undo.
