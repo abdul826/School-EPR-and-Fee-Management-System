@@ -10,6 +10,7 @@ import { healthRoutes } from './modules/health/health.routes.js';
 import { tenantRoutes } from './modules/tenant/tenant.routes.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { platformRoutes } from './modules/platform/platform.routes.js';
+import { officeLoginRoutes } from './modules/officeLogins/officeLogins.routes.js';
 
 /** Allows configured origins plus `<base>` / `<slug>.<base>` (https only in production). */
 export function buildOriginChecker({ origins, baseDomain, isProduction }) {
@@ -78,6 +79,7 @@ export function createApp(ctx) {
   );
   tenantScoped.use('/tenant', tenantRoutes());
   tenantScoped.use('/auth', authRoutes(ctx));
+  tenantScoped.use('/office-logins', officeLoginRoutes(ctx));
   api.use(tenantScoped);
 
   app.use('/api/v1', api);

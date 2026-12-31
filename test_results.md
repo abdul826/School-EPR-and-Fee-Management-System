@@ -86,3 +86,14 @@ Temporarily removed each control and re-ran `auth.integration.test.js` (restored
 
 Mutation check: removing `requirePlatformHost` → 1 test failed ✅ (restored).
 Refactor: school login now uses the shared `verifyLoginAttempt` helper (same lockout/timing rules for both realms); all M2.1 tests still green.
+## 2026-12-31 — Milestone M2.3 (Office Logins)
+
+**Command:** `npm test` (root).
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/officeLogins.integration.test.js` — 401 unauthenticated; `PASSWORD_CHANGE_REQUIRED` for pending owner; 403 for SCHOOL_ADMIN/TEACHER/PARENT; CSRF; create Principal with one-time temp password → phone login → forced change; owner-chosen password; list never leaks hashes; validation (name/email/phone/password); duplicate email/phone 409; per-school separation (same email allowed in another school); deactivate ends sessions + blocks login, reactivate; reset password unlocks + ends sessions + forces change + audit; cannot change self / another super admin / teacher / unknown / malformed id; School B owner cannot touch School A admin by id | 9 | ✅ Pass |
+| All server suites | 85 | ✅ 85 passed |
+| Client suites | 14 | ✅ 14 passed |
+
+Mutation check: removing `requireRole('SCHOOL_SUPER_ADMIN')` → 1 test failed ✅ (restored).
