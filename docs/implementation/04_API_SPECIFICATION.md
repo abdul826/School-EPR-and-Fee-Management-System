@@ -20,7 +20,7 @@ Original endpoint catalogue in `docs/08_API_DOCUMENTATION.md` remains the functi
 |---|---|---|---|
 | Health | `GET /health` (liveness), `GET /health/ready` (Mongo + Redis) | 1 | Implemented (M1.2) |
 | Tenant context | `GET /tenant/context` → public branding of the resolved school (no secrets) | 1 | Implemented (M1.3) |
-| Platform | `POST /platform/auth/login`, `POST /platform/schools` (onboard), `GET /platform/schools`, `PATCH /platform/schools/:id/status` | 2 | Planned (onboarding available via CLI in M1.4) |
+| Platform (host `platform.<base>` only; 404 elsewhere) | `GET /platform/auth/csrf`, `POST /platform/auth/login` ({email,password}), `POST /platform/auth/refresh`, `POST /platform/auth/logout`, `GET /platform/auth/me`, `POST /platform/auth/change-password`, `GET /platform/schools` (?status,q,page,limit), `POST /platform/schools` (onboard; `admin.password` optional → one-time `temporaryPassword` in response), `PATCH /platform/schools/:id/status` ({status: ACTIVE/SUSPENDED/ARCHIVED, reason}), `GET /platform/audit-logs` (?tenantId) | 2 | Implemented (M2.2) |
 | Public site | `GET /public/school-info`, `POST /public/admissions` (rate-limited, honeypot) | 2 | Planned |
 | Auth | `GET /auth/csrf`, `POST /auth/login` (email or phone, tenant-scoped), `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password` | 2 | Implemented (M2.1) |
 | Office/Access | Office Logins as in 08 §2 (Phase 2). Give Access (`/access/*`) moved to Phase 3; bulk class password sets `mustChangePassword=true` | 2 / 3 | Planned |

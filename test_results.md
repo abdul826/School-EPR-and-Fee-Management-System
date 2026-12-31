@@ -75,3 +75,14 @@ Temporarily removed each control and re-ran `auth.integration.test.js` (restored
 ### Other verification
 - `npm run tenant:sync-indexes -w server` against local Docker MongoDB → `refresh_sessions` created in `erp_t_school_a` / `erp_t_school_b` with indexes `userId_1, tokenHash_1 (unique), familyId_1, expiresAt_1 (TTL)`.
 - Fixed during the milestone: Mongoose 9 deprecation of `findOneAndUpdate({ new })` → `returnDocument`.
+## 2026-12-31 — Milestone M2.2 (Platform authentication & Platform API)
+
+**Command:** `npm test -w server`.
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/platform.integration.test.js` — platform API only on `platform.localhost` (404 on school/bare hosts); school APIs not served on platform host; CSRF on login; uniform bad-credential error; platform cookies scoped to `/api/v1/platform`; refresh rotation + logout; school token rejected on platform routes and platform token rejected on school routes; forced password change for provisioned platform admins; duplicate admin 409; schools API requires session; onboarding via API with one-time temporary password (school owner logs in with it, `mustChangePassword=true`); platform audit carries actor, actorId, requestId; validation (bad slug 400, duplicate 409); list filter/search/pagination incl. regex-injection-safe search; suspend → school host `403 TENANT_SUSPENDED` → reactivate; invalid status/unknown id; audit list + tenant filter; platform audit immutable | 15 | ✅ Pass |
+| All server suites | 76 | ✅ 76 passed |
+
+Mutation check: removing `requirePlatformHost` → 1 test failed ✅ (restored).
+Refactor: school login now uses the shared `verifyLoginAttempt` helper (same lockout/timing rules for both realms); all M2.1 tests still green.

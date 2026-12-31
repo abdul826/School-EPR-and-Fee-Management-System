@@ -9,6 +9,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { tenantRoutes } from './modules/tenant/tenant.routes.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
+import { platformRoutes } from './modules/platform/platform.routes.js';
 
 /** Allows configured origins plus `<base>` / `<slug>.<base>` (https only in production). */
 export function buildOriginChecker({ origins, baseDomain, isProduction }) {
@@ -64,6 +65,7 @@ export function createApp(ctx) {
 
   const api = express.Router();
   api.use('/health', healthRoutes({ platformConnection: ctx.platformConnection, redis: ctx.redis }));
+  api.use('/platform', platformRoutes(ctx));
 
   const tenantScoped = express.Router();
   tenantScoped.use(

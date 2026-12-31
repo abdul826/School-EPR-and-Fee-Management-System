@@ -3,10 +3,11 @@ import { AppError, Errors } from '../../lib/errors.js';
 import { tenantKey } from '../../lib/redis.js';
 import { sha256 } from '../../lib/tokens.js';
 import { normalizePhone } from '../../lib/phone.js';
-import { burnPasswordCheck, hashPassword, strongPasswordSchema, verifyPassword } from '../../lib/password.js';
+import { hashPassword, strongPasswordSchema, verifyPassword } from '../../lib/password.js';
 import { auditTenant } from '../../lib/audit.js';
 import { parseWith } from '../../lib/validate.js';
 import { consumeRateLimit, resetRateLimit } from '../../auth/rateLimiter.js';
+import { verifyLoginAttempt } from '../../auth/passwordLogin.js';
 import { RefreshSessionStore } from '../../auth/refreshSessions.js';
 import { REALMS, signAccessToken } from '../../auth/realms.js';
 
@@ -89,36 +90,21 @@ export async function login(ctx, tenant, input, meta) {
   await consumeRateLimit(ctx.redis, identifierKey, { ...window, limit: auth.rateLimit.perIdentifier });
 
   const parsed = parseIdentifier(identifier);
-  const user = parsed
-    ? await User.findOne({ [parsed.field]: parsed.value, deletedAt: null }).select('+passwordHash')
-    : null;
-  if (!user || !user.isActive) {
-    await burnPasswordCheck(password);
-    throw Errors.invalidCredentials();
-  }
+  const user = await verifyLoginAttempt({
+    Model: User,
+    filter: parsed ? { [parsed.field]: parsed.value, deletedAt: null } : null,
+    password,
+    authConfig: auth,
+    onFailure: (account, { locked }) =>
+      auditTenant(tenant, meta, {
+        action: locked ? 'AUTH_ACCOUNT_LOCKED' : 'AUTH_LOGIN_FAILED',
+        actorId: account._id,
+        actorRole: account.role,
+        entityType: 'User',
+        entityId: account._id,
+      }),
+  });
 
-  const now = new Date();
-  if (user.lockedUntil && user.lockedUntil > now) {
-    throw Errors.rateLimited(Math.ceil((user.lockedUntil - now) / 1000));
-  }
-
-  if (!(await verifyPassword(password, user.passwordHash))) {
-    const updated = await User.findOneAndUpdate({ _id: user._id }, { $inc: { failedLogins: 1 } }, { returnDocument: 'after' });
-    const locked = updated.failedLogins >= auth.maxFailedLogins;
-    if (locked) {
-      await User.updateOne({ _id: user._id }, { $set: { lockedUntil: new Date(now.getTime() + auth.lockMs), failedLogins: 0 } });
-    }
-    await auditTenant(tenant, meta, {
-      action: locked ? 'AUTH_ACCOUNT_LOCKED' : 'AUTH_LOGIN_FAILED',
-      actorId: user._id,
-      actorRole: user.role,
-      entityType: 'User',
-      entityId: user._id,
-    });
-    throw Errors.invalidCredentials();
-  }
-
-  await User.updateOne({ _id: user._id }, { $set: { failedLogins: 0, lastLoginAt: now }, $unset: { lockedUntil: 1 } });
   await resetRateLimit(ctx.redis, identifierKey);
   const tokens = await issueSession(ctx, tenant, user, meta);
   await auditTenant(tenant, meta, {
@@ -128,7 +114,7 @@ export async function login(ctx, tenant, input, meta) {
     entityType: 'User',
     entityId: user._id,
   });
-  return { user: { ...user.toObject(), lastLoginAt: now }, ...tokens };
+  return { user, ...tokens };
 }
 
 /**

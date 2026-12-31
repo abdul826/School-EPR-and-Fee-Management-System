@@ -29,3 +29,27 @@ export function requireRole(...roles) {
   const allowed = new Set(roles);
   return (req, _res, next) => (allowed.has(req.auth?.role) ? next() : next(Errors.forbidden()));
 }
+
+/** Authenticates a platform admin from the `erp_pat` cookie (platform realm only). */
+export function authenticatePlatform(ctx, { allowPendingPasswordChange = false } = {}) {
+  const realm = REALMS.platform;
+  return async (req, _res, next) => {
+    const payload = verifyAccessToken(realm, ctx.config, req.cookies?.[realm.accessCookie]);
+    if (!payload || !OBJECT_ID_PATTERN.test(payload.sub ?? '')) return next(Errors.unauthenticated());
+
+    const admin = await ctx.platformModels.PlatformAdmin.findById(payload.sub).lean();
+    if (!admin || !admin.isActive || (admin.sessionVersion ?? 0) !== payload.sv) {
+      return next(Errors.unauthenticated('Your session is no longer valid. Please log in again.'));
+    }
+    req.auth = { adminId: String(admin._id), role: 'PLATFORM_SUPER_ADMIN', admin };
+    if (admin.mustChangePassword && !allowPendingPasswordChange) return next(Errors.passwordChangeRequired());
+    next();
+  };
+}
+
+/** Platform APIs are only served on `platform.<APP_BASE_DOMAIN>`; elsewhere they do not exist. */
+export function requirePlatformHost(baseDomain) {
+  const platformHost = `platform.${baseDomain}`.toLowerCase();
+  return (req, _res, next) =>
+    req.hostname?.toLowerCase() === platformHost ? next() : next(Errors.notFound(`Route not found: ${req.method} ${req.originalUrl.split('?')[0]}`));
+}
