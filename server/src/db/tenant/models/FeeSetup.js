@@ -27,3 +27,37 @@ feeHeadSchema.index({ nameKey: 1 }, { unique: true });
 feeHeadSchema.index({ isTransport: 1 }, { unique: true, partialFilterExpression: { isTransport: true } });
 
 registerTenantModel('FeeHead', feeHeadSchema);
+
+const structureItemSchema = new mongoose.Schema(
+  {
+    feeHeadId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    headName: { type: String, required: true },
+    isTransport: { type: Boolean, default: false },
+    isOptional: { type: Boolean, default: false },
+    // Charge: amount per month, or per year when `spread`. Concession: flat amount (same rule) or `percentBp`.
+    amountPaise: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+    spread: { type: Boolean, default: false },
+    // Deducted from new admissions only, never charged (Q-07).
+    newAdmissionConcessionOnly: { type: Boolean, default: false },
+    percentBp: { type: Number, min: 0, max: 10_000, validate: Number.isSafeInteger },
+    // Exact per-month amounts, first session month first; computed on save so Σ = annual.
+    installmentsPaise: { type: [Number], default: [] },
+  },
+  { _id: false }
+);
+
+/** What a class pays in an academic year. Invoices copy these amounts, so later edits never change old bills. */
+export const feeStructureSchema = new mongoose.Schema(
+  {
+    academicYearId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    classId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    items: { type: [structureItemSchema], default: [] },
+    createdBy: { type: mongoose.Schema.Types.ObjectId },
+    updatedBy: { type: mongoose.Schema.Types.ObjectId },
+  },
+  { timestamps: true, collection: 'fee_structures' }
+);
+
+feeStructureSchema.index({ academicYearId: 1, classId: 1 }, { unique: true });
+
+registerTenantModel('FeeStructure', feeStructureSchema);

@@ -291,3 +291,9 @@ Mutation check: disabling the dependent-records check → the blocking test fail
 | `server/tests/unit.money.test.js` — exact annual spread (₹2,500 → 4 × ₹209 + 8 × ₹208, Σ = annual; every amount ₹1…₹5,000 adds up; odd paise amounts), percent and proration rounding | 4 | ✅ |
 | `server/tests/feeSetup.integration.test.js` — heads: duplicates in any case/spacing 409, list by name, one transport head (optional, never spread/concession), edit/deactivate, audited; policies: defaults (late fee off, FULL_ANNUAL), enabled late fee needs per-day amount + cap + integer paise + grace ≤ 365, per-head overrides validated (unknown policy/head, duplicates), audit before/after; teacher 403; School B isolation | 7 | ✅ |
 | **Totals** | **231 server + 81 client** | **all passed** (lint clean) |
+## 2026-12-31 — Milestone M4.2 (Fee structures & transport fee update)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/feeStructures.integration.test.js` — preview: ₹2,500 spread → 4 × ₹209 + 8 × ₹208 (Σ exact), per-item spread override, compulsory totals exclude transport and concessions; validation (empty, zero/fractional amount, duplicate head, unknown/inactive head, percentage on a charge, spread transport, concession without amount); save/replace (201 then 200), list, audited with before/after totals; bulk setup (created / updated / skipped, overwrite, empty/unknown classes); delete (404 second time); transport bulk update (preview by default, only students paying the old fee, per-stoppage, stoppage defaults optional, audited, no-op and invalid amounts 400); teacher 403, School B isolation | 11 | ✅ |
+| **Totals** | **242 server + 81 client** | **expected after full run at M4.3** |

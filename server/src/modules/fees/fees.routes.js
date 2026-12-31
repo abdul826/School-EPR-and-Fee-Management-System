@@ -4,6 +4,8 @@ import { csrfProtection } from '../../auth/csrf.js';
 import { authenticate, requireRole } from '../../middleware/authenticate.js';
 import * as heads from './feeHeads.service.js';
 import * as policies from './feePolicies.service.js';
+import * as structures from './feeStructures.service.js';
+import { bulkUpdateTransportFees } from './transportFees.service.js';
 
 /** Fee setup, generation and adjustments: School Super Admin and School Admin (roles matrix). */
 export function feeRoutes(ctx) {
@@ -25,6 +27,27 @@ export function feeRoutes(ctx) {
   });
   router.put('/policies', async (req, res) => {
     res.json({ success: true, data: await policies.updateFeePolicies(req.tenant, req.auth, req.body, requestMeta(req)) });
+  });
+
+  router.get('/structures', async (req, res) => {
+    res.json({ success: true, data: await structures.listStructures(req.tenant, req.query) });
+  });
+  router.post('/structures/preview', async (req, res) => {
+    res.json({ success: true, data: await structures.previewStructure(req.tenant, req.body) });
+  });
+  router.post('/structures/bulk', async (req, res) => {
+    res.json({ success: true, data: await structures.bulkSetup(req.tenant, req.auth, req.body, requestMeta(req)) });
+  });
+  router.put('/structures', async (req, res) => {
+    const { created, structure } = await structures.saveStructure(req.tenant, req.auth, req.body, requestMeta(req));
+    res.status(created ? 201 : 200).json({ success: true, data: structure });
+  });
+  router.delete('/structures/:id', async (req, res) => {
+    res.json({ success: true, data: await structures.deleteStructure(req.tenant, req.auth, req.params.id, requestMeta(req)) });
+  });
+
+  router.post('/transport/bulk-update', async (req, res) => {
+    res.json({ success: true, data: await bulkUpdateTransportFees(ctx, req.tenant, req.auth, req.body, requestMeta(req)) });
   });
 
   return router;
