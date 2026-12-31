@@ -45,7 +45,7 @@ Scope change: Give Access → Phase 3 (ADR-025).
 | M3.3 Transport masters (buses with driver details, stoppages with bus + default monthly fee, modes of transport as a master list) | Completed | Transport page |
 | M3.4 Students + per-year enrollments (history), generated/editable admission numbers (Q-13), 3-row filters + gender summary, teacher scope (class teacher), edit (guardian phone change unlinks parent login), section move, roll numbers, approved application → student | Completed | 150 server + 64 client tests |
 | M3.5 Import (CSV/JSON, check-then-import, all-or-nothing, ≤1000 rows), export CSV/JSON (same columns → round-trip) and PDF (Boys/Girls/Total), bulk add | Completed | 161 server + 67 client tests; PDFKit 0.21 |
-| M3.6 Give Access (students / parents) | Planned | Q-14 one parent per phone |
+| M3.6 Give Access: class (common password or per-family one-time passwords) and individual, one parent login per guardian mobile with all siblings (Q-14), reset / revoke, staff-mobile clash skipped | Completed | Passwords hashed before the transaction |
 | M3.7 Promotion / retain / pass-out / Undo Services | Planned | ADR-027 |
 | M3.8 Mark left / undo / TC / bonafide | Planned | |
 | M3.9 Recycle bin + report to office | Planned | |

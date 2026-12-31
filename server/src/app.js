@@ -18,6 +18,7 @@ import { academicRoutes } from './modules/academics/academics.routes.js';
 import { staffRoutes } from './modules/staff/staff.routes.js';
 import { transportRouter } from './modules/transport/transport.js';
 import { studentRoutes } from './modules/students/students.routes.js';
+import { accessRoutes } from './modules/access/access.routes.js';
 
 /** Allows configured origins plus `<base>` / `<slug>.<base>` (https only in production). */
 export function buildOriginChecker({ origins, baseDomain, isProduction }) {
@@ -92,6 +93,7 @@ export function createApp(ctx) {
   tenantScoped.use('/staff', staffRoutes(ctx));
   tenantScoped.use('/transport', transportRouter(ctx));
   tenantScoped.use('/students', studentRoutes(ctx));
+  tenantScoped.use('/access', accessRoutes(ctx));
   tenantScoped.use(academicRoutes(ctx));
   tenantScoped.use('/settings', settingsRoutes(ctx));
   api.use(tenantScoped);

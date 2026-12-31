@@ -229,6 +229,19 @@ export const erpApi = createApi({
       transformResponse: unwrap,
       invalidatesTags: (result) => (result?.imported ? ['Students'] : []),
     }),
+    grantClassAccess: build.mutation({
+      query: (body) => ({ url: '/access/students/bulk', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
+    studentAccess: build.mutation({
+      query: ({ id, action }) =>
+        action === 'revoke'
+          ? { url: `/access/students/${id}`, method: 'delete' }
+          : { url: action === 'reset' ? `/access/students/${id}/reset-password` : `/access/students/${id}`, method: 'post', data: {} },
+      transformResponse: unwrap,
+      invalidatesTags: ['Students'],
+    }),
   }),
 });
 
@@ -274,4 +287,6 @@ export const {
   useConvertApplicationMutation,
   useImportStudentsMutation,
   useBulkAddStudentsMutation,
+  useGrantClassAccessMutation,
+  useStudentAccessMutation,
 } = erpApi;

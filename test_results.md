@@ -235,3 +235,11 @@ New server dependency: `pdfkit@0.21.0` (mandated stack; ESM import smoke-tested)
 
 Fixed: client tests could time out on the first lazy-loaded page compile (flaky) → Testing Library `asyncUtilTimeout` 3 s.
 Decision: transport details are not part of import (set per student after import); documented in the import dialog columns.
+## 2026-12-31 — Milestone M3.6 (Give Access — parents)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/access.integration.test.js` — weak common password (`@class1`) rejected; one PARENT login per guardian mobile, `mustChangePassword`, parent blocked from staff APIs; sibling in another class linked to the same login without changing its password; repeat grant idempotent; per-family one-time passwords; mobile owned by a teacher login skipped with reason; single grant + second grant 409; reset ends sessions for all siblings; revoke one child keeps the login, last child disables it and ends sessions; re-grant re-activates with a new password (no duplicate user); guardian mobile change unlinks + disables; teacher 403; School B cannot grant for School A; same mobile independent in another school; audited | 10 | ✅ |
+| `client/src/access.test.jsx` — weak common password stopped client-side; individual mode shows printable credentials; Give access from the drawer shows the one-time password | 2 | ✅ |
+
+Decision recorded: the demo's `@class1` style password is not accepted; the common password follows the same policy as every account (≥10 chars, letters + digits) and must be changed at first sign-in (Q-03, H-03).
