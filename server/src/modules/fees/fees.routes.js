@@ -5,6 +5,8 @@ import { authenticate, requireRole } from '../../middleware/authenticate.js';
 import * as heads from './feeHeads.service.js';
 import * as policies from './feePolicies.service.js';
 import * as structures from './feeStructures.service.js';
+import * as generation from './generation.service.js';
+import * as invoices from './invoices.service.js';
 import { bulkUpdateTransportFees } from './transportFees.service.js';
 
 /** Fee setup, generation and adjustments: School Super Admin and School Admin (roles matrix). */
@@ -48,6 +50,25 @@ export function feeRoutes(ctx) {
 
   router.post('/transport/bulk-update', async (req, res) => {
     res.json({ success: true, data: await bulkUpdateTransportFees(ctx, req.tenant, req.auth, req.body, requestMeta(req)) });
+  });
+
+  router.post('/generate', async (req, res) => {
+    const result = await generation.generateFees(ctx, req.tenant, req.auth, req.body, requestMeta(req));
+    res.status(result.dryRun ? 200 : 201).json({ success: true, data: result });
+  });
+  router.get('/batches', async (req, res) => {
+    res.json({ success: true, data: await generation.listBatches(req.tenant) });
+  });
+  router.post('/generate/:id/undo', async (req, res) => {
+    res.json({ success: true, data: await generation.undoGeneration(ctx, req.tenant, req.auth, req.params.id, req.body, requestMeta(req)) });
+  });
+
+  router.get('/invoices', async (req, res) => {
+    const { items, meta } = await invoices.listInvoices(req.tenant, req.query);
+    res.json({ success: true, data: items, meta });
+  });
+  router.get('/invoices/:id', async (req, res) => {
+    res.json({ success: true, data: await invoices.getInvoice(req.tenant, req.params.id) });
   });
 
   return router;

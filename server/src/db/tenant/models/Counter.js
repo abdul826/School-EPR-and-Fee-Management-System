@@ -20,3 +20,9 @@ export async function nextSequence(tenant, key, { session } = {}) {
   ).lean();
   return doc.seq;
 }
+
+/** Reserves `count` consecutive numbers at once and returns the first (use inside the transaction that uses them). */
+export async function reserveSequence(tenant, key, count, { session } = {}) {
+  const doc = await tenant.models.Counter.findOneAndUpdate({ _id: key }, { $inc: { seq: count } }, { upsert: true, returnDocument: 'after', session }).lean();
+  return doc.seq - count + 1;
+}
