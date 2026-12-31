@@ -1,4 +1,4 @@
-﻿# 07 — Development Roadmap (SaaS-adapted)
+# 07 — Development Roadmap (SaaS-adapted)
 
 Adapted from the 8-phase roadmap in `docs/09_CLAUDE_DEVELOPMENT_HANDOFF.md` §6. One milestone at a time; each milestone ends with tests passing, docs updated and a **git commit**. AWS deployment stays deferred.
 
@@ -32,7 +32,7 @@ Milestone status values: Planned · In Progress · Implemented · Tested · Comp
 - **Frontend:** login, platform console (schools list/onboard/suspend), public landing (IMG-01/02), admissions queue, change-password.
 - **DB:** `platform_admins`, `platform_sessions`, `refresh_sessions`, `admission_applications`.
 - **Tests:** authn, authz matrix, token-from-school-A on school-B host → 403, platform token on tenant route → 401/403, lockout, CSRF.
-- **Completion:** each role can log in only to its own school; matrix tests green.
+- **Completion:** each role can log in only to its own school; matrix tests green. **Status: Completed 2026-12-31** (see `test_results.md` M2.1–M2.8).
 - **Milestones (planned 2026-12-31, branch `phase-2/auth`):**
   - **M2.1** School auth core (server): JWT access + rotating refresh with reuse detection, cookies, CSRF, login rate limit + lockout, `authenticate`/`requireRole`, forced password change, auth audit.
   - **M2.2** Platform auth + Platform API: `platform_admins`, `platform_sessions`, CLI bootstrap, `platform.<base>` host, schools list/onboard/status, platform audit list.

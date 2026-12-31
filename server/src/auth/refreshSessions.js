@@ -56,18 +56,25 @@ export class RefreshSessionStore {
     const tokenHash = sha256(token);
     const now = new Date();
 
-    const previous = await this.model.findOneAndUpdate(
-      { tokenHash, revokedAt: null, expiresAt: { $gt: now } },
-      { $set: { revokedAt: now, revokeReason: 'ROTATED', replacedAt: now } },
-      { returnDocument: 'before' }
-    );
-    if (previous) {
-      const next = await this.create(previous[this.subjectField], {
-        sessionVersion: previous.sessionVersion,
-        familyId: previous.familyId,
+    // The successor is written before the old token is revoked, so the family is never
+    // momentarily without an active session (a parallel refresh then sees RACE, not theft).
+    const current = await this.model.findOne({ tokenHash, revokedAt: null, expiresAt: { $gt: now } }).lean();
+    if (current) {
+      const next = await this.create(current[this.subjectField], {
+        sessionVersion: current.sessionVersion,
+        familyId: current.familyId,
         ...meta,
       });
-      return { status: 'ROTATED', token: next.token, session: next.doc, subjectId: previous[this.subjectField] };
+      const revoked = await this.model.findOneAndUpdate(
+        { _id: current._id, revokedAt: null },
+        { $set: { revokedAt: now, revokeReason: 'ROTATED', replacedAt: now } },
+        { returnDocument: 'before' }
+      );
+      if (revoked) {
+        return { status: 'ROTATED', token: next.token, session: next.doc, subjectId: current[this.subjectField] };
+      }
+      // Lost the race to another request (or a revocation): discard our successor and fall through.
+      await this.model.deleteOne({ _id: next.doc._id });
     }
 
     const existing = await this.model.findOne({ tokenHash }).lean();

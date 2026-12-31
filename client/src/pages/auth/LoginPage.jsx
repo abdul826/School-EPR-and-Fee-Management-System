@@ -21,7 +21,7 @@ const schema = z.object({
 export function loginErrorMessage(error) {
   switch (error?.code) {
     case 'INVALID_CREDENTIALS':
-      return 'The email/mobile number or password is incorrect.';
+      return 'The email/mobile number or password is incorrect. After several failed attempts the account is locked for a short time.';
     case 'RATE_LIMITED': {
       const minutes = Math.ceil((error.details?.retryAfterSeconds ?? 60) / 60);
       return `Too many attempts. Please try again in about ${minutes} minute${minutes === 1 ? '' : 's'}.`;

@@ -23,7 +23,7 @@ Roadmap: `docs/implementation/07_DEVELOPMENT_ROADMAP.md`. Test evidence: `test_r
 
 **Phase 1 status: Completed.**
 
-## Phase 2 — Authentication, platform console, public site — **In Progress** (branch `phase-2/auth`)
+## Phase 2 — Authentication, platform console, public site — **Completed** (branch `phase-2/auth`, not yet merged/pushed)
 | Milestone | Status | Notes |
 |---|---|---|
 | M2.1 School auth core (JWT + rotating refresh, cookies, CSRF, rate limit, lockout, guards, forced password change, audit) | Completed | 61 server tests; ADR-023/024 |
@@ -33,7 +33,7 @@ Roadmap: `docs/implementation/07_DEVELOPMENT_ROADMAP.md`. Test evidence: `test_r
 | M2.5 Client auth (login email/phone, forced change-password, RequireAuth + role guards, role homes, role-filtered menu, CSRF header + single-flight refresh, logout, Teacher/Parent portal placeholders) | Completed | 32 client tests + browser E2E |
 | M2.6 Client public site (landing IMG-01/02, Apply form, Register → Apply), Dashboard (real admission counts), Admissions queue, Office Logins, Settings (branding + public site) | Completed | 45 client tests + browser E2E; route-level code splitting |
 | M2.7 Client Platform Console (platform.<base>: neutral branding, platform login/forced change, schools list/search/filter, onboarding with auto address + one-time password, suspend with reason / activate, audit log) | Completed | 54 client tests + browser E2E |
-| M2.8 Phase 2 verification | Planned | |
+| M2.8 Phase 2 verification (authorization matrix, independent code review → 2 fixes, settings GET→PUT round-trip fix, docs) | Completed | 111 server + 54 client tests |
 
 Scope change: Give Access → Phase 3 (ADR-025).
 
@@ -52,9 +52,13 @@ All 12 decisions recorded (roadmap §"Business Decisions", PRD §4, ADR-016…02
 
 ## Known limitations (current)
 - Staff Console pages are honest placeholders ("planned for Phase N"); no fake data is displayed.
-- `/` redirects to `/console/dashboard` until the public website is built in Phase 2.
 - The client uses `react-router@7` because `react-router@8` requires React 19 (React 18 is mandated).
 - shadcn/ui components are hand-adapted with `forwardRef` for React 18 (upstream templates assume React 19 ref-as-prop).
 - Tenant directory cache is per-process (≤30s staleness across instances); Redis pub/sub invalidation planned with multi-instance deployment.
 - All tenant DBs share one MongoDB user; per-tenant DB users are an optional later hardening.
-- Commits are local only; nothing pushed to `origin`.
+- Phase 2 commits are local on `phase-2/auth`; push / merge to `main` awaits owner approval.
+- Dashboard shows only admission figures; student/fee KPIs arrive with Phases 3–5.
+- No self-service *forgot password* (staff reset via Office Logins; owner via platform support). Email/SMS reset needs a messaging provider (Phase 8).
+- Logo is a https URL; file upload arrives with secure file storage.
+- Teacher / Parent portals are placeholders until Phase 7; their logins are provisioned by Give Access in Phase 3.
+- Login lockout is per account (5 failures → 15 min) and answers like a wrong password, so users are told generically that repeated failures lock the account.

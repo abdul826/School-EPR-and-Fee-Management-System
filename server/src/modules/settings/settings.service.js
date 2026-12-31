@@ -4,20 +4,20 @@ import { Errors } from '../../lib/errors.js';
 import { normalizePhone } from '../../lib/phone.js';
 import { parseWith } from '../../lib/validate.js';
 
-/** '' and whitespace-only values become undefined so optional form fields can be cleared. */
+/** '', whitespace-only and null become undefined, so optional fields can be cleared and GET output can be sent back as-is. */
 const optionalText = (max) =>
   z
     .string()
     .trim()
     .max(max)
-    .optional()
+    .nullish()
     .transform((v) => (v ? v : undefined));
 
 const httpsUrl = z
   .string()
   .trim()
   .max(500)
-  .optional()
+  .nullish()
   .transform((v) => (v ? v : undefined))
   .refine((v) => v === undefined || /^https:\/\/[^\s]+$/i.test(v), 'Logo URL must start with https://');
 
@@ -28,7 +28,7 @@ export const brandingUpdateSchema = z.object({
       .string()
       .trim()
       .max(4)
-      .optional()
+      .nullish()
       .transform((v) => (v ? v.toUpperCase() : undefined))
       .refine((v) => v === undefined || /^[A-Z0-9]{1,4}$/.test(v), 'Short code: up to 4 letters/digits'),
     tagline: optionalText(200),
@@ -39,7 +39,7 @@ export const brandingUpdateSchema = z.object({
       .string()
       .trim()
       .max(20)
-      .optional()
+      .nullish()
       .transform((value, ctx) => {
         if (!value) return undefined;
         const phone = normalizePhone(value);
@@ -48,7 +48,7 @@ export const brandingUpdateSchema = z.object({
       }),
     email: z
       .union([z.literal(''), z.email()])
-      .optional()
+      .nullish()
       .transform((v) => (v ? v.toLowerCase() : undefined)),
     admissionsOpen: z.boolean().default(false),
     highlights: z.array(z.string().trim().min(1).max(40)).max(8).default([]),

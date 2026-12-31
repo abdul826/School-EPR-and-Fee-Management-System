@@ -20,7 +20,9 @@ export async function verifyLoginAttempt({ Model, filter, password, authConfig, 
 
   const now = new Date();
   if (account.lockedUntil && account.lockedUntil > now) {
-    throw Errors.rateLimited(Math.ceil((account.lockedUntil - now) / 1000));
+    // Same response and timing as a wrong password, so lockout does not reveal which accounts exist.
+    await burnPasswordCheck(password);
+    throw Errors.invalidCredentials();
   }
 
   if (!(await verifyPassword(password, account.passwordHash))) {

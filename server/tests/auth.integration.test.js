@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
+import { RefreshSessionStore } from '../src/auth/refreshSessions.js';
 import { createApp } from '../src/app.js';
 import { onboardSchool } from '../src/services/onboarding.service.js';
 import { resolveTenant } from '../src/middleware/tenantResolver.js';
@@ -123,8 +125,10 @@ describe('login', () => {
       expect((await client.login('lock@school-a.test', 'wrong-password1')).status).toBe(401);
     }
     const locked = await client.login('lock@school-a.test', 'LockMePass123');
-    expect(locked.status).toBe(429);
-    expect(locked.body.error.code).toBe('RATE_LIMITED');
+    // Locked accounts answer exactly like a wrong password (no account enumeration).
+    expect(locked.status).toBe(401);
+    expect(locked.body.error.code).toBe('INVALID_CREDENTIALS');
+    expect(locked.headers['retry-after']).toBeUndefined();
     expect(await tenantA.models.AuditLog.countDocuments({ action: 'AUTH_ACCOUNT_LOCKED' })).toBe(1);
 
     await tenantA.models.User.updateOne({ email: 'lock@school-a.test' }, { $set: { lockedUntil: new Date(Date.now() - 1000) } });
@@ -250,6 +254,57 @@ describe('refresh token rotation', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.rotated).toBe(false);
     expect((await client.post('/api/v1/auth/refresh')).status).toBe(200);
+  });
+
+  it('keeps the family active while a rotation is half-way (deterministic interleaving)', async () => {
+    const { RefreshSession } = tenantA.models;
+    let release;
+    const gate = new Promise((r) => {
+      release = r;
+    });
+    let paused = false;
+    // Pause the first successor insert so a second refresh runs in the middle of the first one.
+    const model = new Proxy(RefreshSession, {
+      get(target, prop) {
+        if (prop !== 'create') return Reflect.get(target, prop);
+        return async (...args) => {
+          if (!paused) {
+            paused = true;
+            await gate;
+          }
+          return target.create(...args);
+        };
+      },
+    });
+    const store = new RefreshSessionStore({ model, subjectField: 'userId', ttlMs: 60_000, graceMs: 10_000 });
+    const userId = (await tenantA.models.User.findOne({ email: 'admin@school-a.test' }).lean())?._id ?? new mongoose.Types.ObjectId();
+    const { token } = await new RefreshSessionStore({ model: RefreshSession, subjectField: 'userId', ttlMs: 60_000, graceMs: 10_000 }).create(userId);
+    paused = false;
+
+    const first = store.rotate(token);
+    await new Promise((r) => setTimeout(r, 50));
+    const second = await store.rotate(token);
+    release();
+    const firstResult = await first;
+
+    expect([firstResult.status, second.status].sort()).toEqual(['RACE', 'ROTATED']);
+    const familyId = (await RefreshSession.findOne({ userId }).sort({ createdAt: -1 }).lean()).familyId;
+    expect(await RefreshSession.countDocuments({ familyId, revokedAt: null })).toBe(1);
+  });
+
+  it('treats simultaneous refreshes from two tabs as a race, never as theft', async () => {
+    for (let round = 0; round < 5; round += 1) {
+      const client = await loggedIn();
+      const tab = new BrowserClient(app, HOST_A);
+      tab.jar = new Map(client.jar);
+      const [a, b] = await Promise.all([client.post('/api/v1/auth/refresh'), tab.post('/api/v1/auth/refresh')]);
+      expect([a.status, b.status]).toEqual([200, 200]);
+      expect([a.body.data.rotated, b.body.data.rotated].filter(Boolean)).toHaveLength(1);
+      const winner = a.body.data.rotated ? client : tab;
+      // The surviving token still works: the family was not revoked.
+      expect((await winner.post('/api/v1/auth/refresh')).status).toBe(200);
+    }
+    expect(await tenantA.models.AuditLog.countDocuments({ action: 'AUTH_REFRESH_REUSE_DETECTED' })).toBe(0);
   });
 
   it('detects reuse of a rotated refresh token and revokes the whole session family', async () => {

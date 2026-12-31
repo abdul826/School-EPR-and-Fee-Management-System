@@ -172,3 +172,21 @@ Build: ✅ Platform console is a separate lazy chunk (`PlatformApp` 7.4 kB) — 
 - `http://platform.localhost:5173` → "School ERP Platform" sign-in → Schools: `demo-school`, `school-b`, `school-a` with their database names.
 - Suspend *Demo Public School* with a reason → `http://demo-school.localhost:5173` shows **School account suspended** (with request reference) → Activate → public site back.
 - Audit log lists `SCHOOL_STATUS_CHANGED` (both directions, with reason), `PLATFORM_LOGIN`, `SCHOOL_ONBOARDED`, `PLATFORM_ADMIN_CREATED` with actor and IP.
+## 2026-12-31 — Milestone M2.8 (Phase 2 verification)
+
+**Command:** `npm test` (root).
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/authz-matrix.integration.test.js` — 10 endpoints × 9 callers (anonymous, pending-password owner, SCHOOL_SUPER_ADMIN, SCHOOL_ADMIN, TEACHER, PARENT, STUDENT, School B session on School A host, platform token as school cookie) against the roles matrix in `05_ROLES_AND_PERMISSIONS.md`; platform routes accept only platform sessions and do not exist on school hosts; settings GET→PUT round-trip | 11 | ✅ Pass |
+| `server/tests/auth.integration.test.js` (+2: deterministic rotation interleaving; 5 rounds of truly parallel two-tab refresh) | 24 | ✅ Pass |
+| **Server total** | **111** | **111 passed** |
+| **Client total** | **54** | **54 passed** |
+| **Grand total** | **165** | **165 passed, 0 failed** |
+
+### Independent code review (read-only review agent over `main...phase-2/auth`) — 2 findings, both fixed
+1. **Refresh rotation race (Medium):** old token was revoked before its successor existed; a parallel refresh in that gap was treated as theft (family revoked) and the successor inserted afterwards stayed active in a "revoked" family. Fix: insert successor first, then conditionally revoke the old token (delete successor if the revoke loses). Proof: new deterministic test fails on the previous code (`REUSED` instead of `RACE`) and passes now. A purely timing-based parallel test did *not* reproduce it locally — hence the deterministic test.
+2. **Account enumeration via lockout (Medium):** locked accounts returned `429` + `Retry-After` while unknown identifiers returned `401`. Fix: locked accounts now return the same `401 INVALID_CREDENTIALS` with a dummy bcrypt compare; the login screen explains that repeated failures lock the account.
+
+### Also fixed in this milestone
+- **Settings round-trip (found by the matrix test setup):** `GET /settings/branding` returns `null` for empty fields, which `PUT` rejected. Optional fields now accept `null`.
