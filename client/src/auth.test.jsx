@@ -5,11 +5,12 @@ import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router';
 import { createStore } from '@/store';
 import { AppRoutes } from '@/App';
+import { emptyAdmissions } from '@/test/apiMock';
 import { api, ensureCsrf } from '@/api/client';
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal();
-  return { ...actual, api: { get: vi.fn(), post: vi.fn() }, ensureCsrf: vi.fn() };
+  return { ...actual, api: { get: vi.fn(), post: vi.fn(), request: vi.fn() }, ensureCsrf: vi.fn() };
 });
 
 const branding = { name: 'Alpha Public School', shortCode: 'AP', primaryColor: '#2563EB', highlights: [], leadership: [] };
@@ -58,6 +59,12 @@ async function fillLogin(user, identifier, password) {
 beforeEach(() => {
   api.get.mockReset();
   api.post.mockReset();
+  api.request.mockReset();
+  // Dashboard / Admissions pages load admission counts through RTK Query.
+  api.request.mockImplementation(async ({ url }) => {
+    if (url === '/admissions') return { data: emptyAdmissions() };
+    throw new Error(`Unexpected request ${url}`);
+  });
   ensureCsrf.mockReset();
 });
 

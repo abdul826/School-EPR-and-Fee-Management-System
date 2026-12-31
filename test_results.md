@@ -133,3 +133,27 @@ Build: ✅ (warning: main chunk > 500 kB after adding forms/validation — route
 2. Platform API over `platform.localhost`: CSRF → login 200 → `GET /platform/schools` lists `school-a`, `school-b` → `POST /platform/schools` onboarded `demo-school` → `erp_t_demo_school` with a one-time temporary password.
 3. Browser `http://demo-school.localhost:5173/console/admissions` → redirected to `/login` (Demo Public School branding) → temp password → forced **Set a new password** → dashboard.
 4. `document.cookie` exposes only `erp_csrf` (session cookies are HttpOnly). Reload keeps the session; full 27-item menu for Super Admin; Sign out → `/console/settings` redirects to `/login`.
+## 2026-12-31 — Milestone M2.6 (Public site & console pages)
+
+**Command:** `npm test` (root), `npx vite build` (client).
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/pages.test.jsx` — landing shows only configured sections (no Fees link without a fees note), highlights, Register/Login links; nothing invented for an unconfigured school; `/register` → Apply form, client validation, submission → application number; closed-admissions notice; "Go to dashboard" for signed-in users; admissions counts, drawer, rejection needs a note, workflow call; search + status filter params; office login creation → one-time temporary password → pending badge; deactivate with confirmation; 409 conflict message; settings save (empty repeater rows dropped, sidebar branding updated live); School Admin read-only settings; settings validation; dashboard real counts + role-specific quick actions | 13 | ✅ Pass |
+| All client suites | 45 | ✅ 45 passed |
+| All server suites (logout now also clears the CSRF cookie — assertion added) | 98 | ✅ 98 passed |
+
+Build: ✅ route-level code splitting — main chunk 604 kB → 402 kB (no size warning); pages load as separate chunks.
+
+### Live end-to-end (demo-school, API + Vite)
+1. Owner signs in → Settings: short code, colour `#0F766E`, tagline, admissions open, 2 highlights, Principal card, phone `98000 11111` (stored `+919800011111`), address, About, Why-us point → saved; sidebar monogram + colour update instantly.
+2. `/` shows the configured landing (About · Why us · Contact; no Fees link) — screenshot matches IMG-01 layout.
+3. Register → `/apply` → application `APP-2026-00001`; honeypot not visible.
+4. Admissions → drawer → "Mark contacted" with note → tabs `All 1 · New 0 · Contacted 1`.
+5. Office Logins → create "Prakash Rao" (mobile `98111 22233`) → one-time temporary password shown → row shows *Password change pending*.
+6. Sign out → Principal signs in **by mobile number** with the temp password → forced change → dashboard "Welcome back, Prakash"; menu 23 items (Office Logins, Recycle Bin, Backup, Audit Log hidden); `/console/office-logins` redirects to dashboard; Settings read-only.
+7. Sign out → public page makes no session calls (CSRF cookie cleared on logout).
+
+### Defects found and fixed
+- API dev server restarted mid-test because `node --watch` reacts to `node_modules` changes during `npm install` (one 502) — environmental, no code change.
+- Redundant `/auth/me` + refresh 401s after logout — fixed by clearing the CSRF cookie on logout and skipping session checks without it.

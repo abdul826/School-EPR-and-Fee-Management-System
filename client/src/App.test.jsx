@@ -6,12 +6,13 @@ import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router';
 import { createStore } from '@/store';
 import { AppRoutes } from '@/App';
+import { emptyAdmissions } from '@/test/apiMock';
 import { api } from '@/api/client';
 import { staffNavigation } from '@/config/navigation';
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal();
-  return { ...actual, api: { get: vi.fn(), post: vi.fn() }, ensureCsrf: vi.fn() };
+  return { ...actual, api: { get: vi.fn(), post: vi.fn(), request: vi.fn() }, ensureCsrf: vi.fn() };
 });
 
 const branding = {
@@ -53,6 +54,12 @@ function apiError(status, code) {
 beforeEach(() => {
   api.get.mockReset();
   api.post.mockReset();
+  api.request.mockReset();
+  // Dashboard / Admissions pages load admission counts through RTK Query.
+  api.request.mockImplementation(async ({ url }) => {
+    if (url === '/admissions') return { data: emptyAdmissions() };
+    throw new Error(`Unexpected request ${url}`);
+  });
   document.documentElement.style.removeProperty('--primary');
 });
 
@@ -98,9 +105,9 @@ describe('Staff Console shell', () => {
     consoleError.mockRestore();
   });
 
-  it("redirects the root to the signed-in staff member's dashboard", async () => {
+  it('sends a signed-in staff member from /home to their dashboard', async () => {
     mockServer();
-    renderApp('/');
+    renderApp('/home');
     expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeInTheDocument();
   });
 

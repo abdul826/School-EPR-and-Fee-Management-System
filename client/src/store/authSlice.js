@@ -1,10 +1,15 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { api, ensureCsrf, toApiError } from '@/api/client';
+import { api, ensureCsrf, readCookie, toApiError } from '@/api/client';
+import { erpApi } from '@/api/erpApi';
 
-/** Loads the current session; a 401 (after the automatic refresh attempt) means "signed out". */
+/**
+ * Loads the current session; a 401 (after the automatic refresh attempt) means "signed out".
+ * Login always sets the CSRF cookie, so without it there is no session to ask about.
+ */
 export const fetchSession = createAsyncThunk(
   'auth/fetchSession',
   async (_arg, { rejectWithValue }) => {
+    if (!readCookie('erp_csrf')) return null;
     try {
       const { data } = await api.get('/auth/me');
       return data.data.user;
@@ -36,12 +41,13 @@ export const changePassword = createAsyncThunk('auth/changePassword', async (pay
   }
 });
 
-export const logout = createAsyncThunk('auth/logout', async () => {
+export const logout = createAsyncThunk('auth/logout', async (_arg, { dispatch }) => {
   try {
     await api.post('/auth/logout');
   } catch {
     // The local session is cleared even if the server could not be reached.
   }
+  dispatch(erpApi.util.resetApiState());
   return null;
 });
 

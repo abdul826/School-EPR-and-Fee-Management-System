@@ -44,3 +44,18 @@ Verified by opening the 27 attached PNGs (`public/assets/aistudio/`).
 - `en-IN` currency (`₹14,37,554`), amounts rendered from paise.
 - Print CSS: Half-A4 receipt (≤148mm), 2-up admit cards, report cards, TC/Bonafide.
 - Obscured regions (9th quick action, Net Billed card): symmetric slots, no invented content.
+
+## 5. Phase 2 screens (implemented M2.5–M2.6)
+
+| Route | Screen | Notes |
+|---|---|---|
+| `/` | Public landing (IMG-01/02) | Navbar links About · Why us · Fees · Contact appear **only when the school configured that section**; hero badge only when `admissionsOpen`; signed-in users see "Go to dashboard" instead of Login. |
+| `/apply` | Apply for Admission | Student + parent fieldsets, hidden honeypot, closed notice when admissions are closed, success panel with `APP-YYYY-NNNNN`. |
+| `/register` | → `/apply` | Decision Q-01. |
+| `/login` | Branded sign-in | One field for email or mobile; generic error texts; "contact the school office" for forgotten passwords (self-service reset deferred). |
+| `/change-password` | Forced / voluntary change | Q-03; policy hint mirrors the server. |
+| `/console/dashboard` | Greeting + admission counts + quick actions | No placeholder KPIs; student/fee KPIs arrive with Phases 3–5. |
+| `/console/admissions` | Status tabs with counts, search, table, detail drawer with history and allowed actions | Rejection requires a note. |
+| `/console/office-logins` | Table, create dialog (generated or chosen password), one-time temporary-password dialog, deactivate / reset with confirmation | SCHOOL_SUPER_ADMIN only. |
+| `/console/settings` | Branding, contact, public-website content with repeaters (highlights ≤8, leadership ≤4, why-us ≤8) | SCHOOL_ADMIN read-only. Saved branding is applied to the shell immediately. |
+| `/teacher`, `/portal` | Honest placeholders | Portals arrive in Phase 7. |

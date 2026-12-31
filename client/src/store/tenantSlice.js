@@ -20,7 +20,12 @@ const initialState = { status: 'idle', slug: null, branding: null, error: null }
 const tenantSlice = createSlice({
   name: 'tenant',
   initialState,
-  reducers: {},
+  reducers: {
+    /** Applies branding saved in Settings without reloading the whole app. */
+    brandingUpdated(state, action) {
+      state.branding = action.payload;
+    },
+  },
   extraReducers: (builder) => {
     builder
       .addCase(fetchTenantContext.pending, (state) => {
@@ -39,6 +44,7 @@ const tenantSlice = createSlice({
   },
 });
 
+export const { brandingUpdated } = tenantSlice.actions;
 export default tenantSlice.reducer;
 
 export const selectTenant = (state) => state.tenant;

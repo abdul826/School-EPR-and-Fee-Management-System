@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { RefreshCw } from 'lucide-react';
 import { onSessionExpired } from '@/api/client';
+import { erpApi } from '@/api/erpApi';
 import { fetchSession, selectAuth, sessionExpired } from '@/store/authSlice';
 import { homePathFor } from '@/lib/roles';
 import { Button } from '@/components/ui/button';
@@ -23,7 +24,9 @@ export function SessionWatcher() {
   useEffect(
     () =>
       onSessionExpired((prefix) => {
-        if (prefix === '/auth') dispatch(sessionExpired());
+        if (prefix !== '/auth') return;
+        dispatch(sessionExpired());
+        dispatch(erpApi.util.resetApiState());
       }),
     [dispatch]
   );

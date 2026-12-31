@@ -275,7 +275,9 @@ describe('refresh token rotation', () => {
     expect(res.status).toBe(200);
     expect(client.jar.has('erp_at')).toBe(false);
     expect(client.jar.has('erp_rt')).toBe(false);
+    expect(client.jar.has('erp_csrf')).toBe(false);
     client.setCookie('erp_rt', refreshToken);
+    client.setCookie('erp_csrf', 'x'.repeat(43));
     expect((await client.post('/api/v1/auth/refresh')).status).toBe(401);
   });
 

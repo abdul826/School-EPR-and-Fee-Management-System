@@ -73,6 +73,8 @@ export function setSessionCookies(res, realm, config, { accessToken, refreshToke
 export function clearSessionCookies(res, realm, config) {
   res.clearCookie(realm.accessCookie, { ...baseCookieOptions(config), path: realm.accessPath });
   res.clearCookie(realm.refreshCookie, { ...baseCookieOptions(config), path: realm.refreshPath });
+  // The SPA treats a missing CSRF cookie as "no session", so it skips pointless session checks.
+  res.clearCookie(CSRF_COOKIE, { secure: config.auth.cookieSecure, sameSite: 'lax', path: '/' });
 }
 
 export { CSRF_COOKIE };
