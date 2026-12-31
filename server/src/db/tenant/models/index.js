@@ -11,3 +11,4 @@ import './Staff.js';
 import './Transport.js';
 import './Student.js';
 import './PromotionBatch.js';
+import './Certificate.js';

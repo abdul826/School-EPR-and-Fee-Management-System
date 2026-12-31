@@ -11,6 +11,7 @@ import { Alert, FormField, Spinner } from '@/components/ui/form';
 import { Badge, formatDate } from '@/components/ui/misc';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { CATEGORY_LABELS, ClassSectionFields, GENDER_LABELS, STATUS_LABELS, STATUS_TONES } from './shared';
+import { CertificateList } from './LeavingTools';
 
 function Row({ label, children }) {
   return (
@@ -152,6 +153,7 @@ export function StudentDetails({ studentId, masters, onEdit, actions }) {
             </tbody>
           </table>
         </section>
+        {isStaff && <CertificateList studentId={s.id} />}
       </div>
     </>
   );

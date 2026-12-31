@@ -21,6 +21,7 @@ const AdmissionsPage = named(() => import('@/pages/console/AdmissionsPage'), 'Ad
 const OfficeLoginsPage = named(() => import('@/pages/console/OfficeLoginsPage'), 'OfficeLoginsPage');
 const SettingsPage = named(() => import('@/pages/console/SettingsPage'), 'SettingsPage');
 const StudentsPage = named(() => import('@/pages/console/students/StudentsModule'), 'StudentsModule');
+const CertificatePrintPage = named(() => import('@/pages/print/CertificatePrintPage'), 'CertificatePrintPage');
 const SubjectsPage = named(() => import('@/pages/console/SubjectsPage'), 'SubjectsPage');
 const TeachersPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'TeachersPage');
 const StaffPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'StaffPage');
@@ -87,6 +88,14 @@ export function AppRoutes() {
               <Route key={item.key} path={item.path} element={<Suspense fallback={loading}>{consolePage(item)}</Suspense>} />
             ))}
           </Route>
+          <Route
+            path="/print/certificate/:id"
+            element={
+              <RequireAuth roles={STAFF_ROLES}>
+                <CertificatePrintPage />
+              </RequireAuth>
+            }
+          />
           <Route
             path="/teacher"
             element={

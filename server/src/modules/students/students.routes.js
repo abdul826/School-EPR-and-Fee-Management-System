@@ -4,6 +4,7 @@ import { csrfProtection } from '../../auth/csrf.js';
 import { authenticate, requireRole } from '../../middleware/authenticate.js';
 import * as students from './students.service.js';
 import { bulkAddStudents, exportStudents, importStudents } from './studentTransfer.service.js';
+import * as leaving from './leaving.service.js';
 
 /**
  * Students (FR-006…FR-010). Admins read and write; teachers read the students of
@@ -50,6 +51,24 @@ export function studentRoutes(ctx) {
   );
   router.patch('/:id/enrollment', staff, async (req, res) =>
     res.json({ success: true, data: await students.updateEnrollment(ctx, req.tenant, req.auth, req.params.id, req.body, meta(req)) })
+  );
+  router.post('/:id/leave', staff, async (req, res) => res.json({ success: true, data: await leaving.markLeft(ctx, req.tenant, req.auth, req.params.id, req.body, meta(req)) }));
+  router.post('/:id/undo-leave', staff, async (req, res) => res.json({ success: true, data: await leaving.undoLeft(ctx, req.tenant, req.auth, req.params.id, req.body, meta(req)) }));
+  router.post('/:id/tc', staff, async (req, res) => res.status(201).json({ success: true, data: await leaving.issueTc(ctx, req.tenant, req.auth, req.params.id, req.body, meta(req)) }));
+  router.post('/:id/bonafide', staff, async (req, res) =>
+    res.status(201).json({ success: true, data: await leaving.issueBonafide(ctx, req.tenant, req.auth, req.params.id, req.body, meta(req)) })
+  );
+  router.get('/:id/certificates', staff, async (req, res) => res.json({ success: true, data: await leaving.listCertificates(req.tenant, req.params.id) }));
+  return router;
+}
+
+/** Issued certificates (print view data and cancellation). */
+export function certificateRoutes(ctx) {
+  const router = Router();
+  router.use(csrfProtection(), authenticate(ctx), requireRole(...students.STAFF_ROLES));
+  router.get('/:id', async (req, res) => res.json({ success: true, data: await leaving.getCertificate(req.tenant, req.params.id) }));
+  router.post('/:id/cancel', async (req, res) =>
+    res.json({ success: true, data: await leaving.cancelCertificate(req.tenant, req.auth, req.params.id, req.body, requestMeta(req)) })
   );
   return router;
 }

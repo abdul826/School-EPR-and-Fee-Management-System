@@ -252,3 +252,10 @@ Decision recorded: the demo's `@class1` style password is not accepted; the comm
 | **Totals** | **181 server + 71 client** | **all passed** |
 
 Mutation check: disabling the dependent-records check → the blocking test failed ✅ (restored).
+## 2026-12-31 — Milestone M3.8 (Leaving, TC & Bonafide)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/leaving.integration.test.js` — leave validation (reason, no future date, not before admission); mark left + TC `TC/2026-27/0001` with frozen snapshot (class, session, conduct, reason, student details); enrollment closed as LEFT; status filters; second leave / second valid TC 409; certificate content cannot be edited or deleted at the model level; undo left (reason required) restores ACTIVE + ENROLLED and cancels the TC with reason; TC issued later continues numbering; bonafide only for active students, `BC/2026-27/0001`, fetch + cancel once; teacher 403; School B isolation; audited | 7 | ✅ |
+| `client/src/leaving.test.jsx` — Mark left from the drawer (reason required, TC defaults); TC print view from the snapshot with CANCELLED notice | 2 | ✅ |
+| **Totals** | **188 server + 73 client** | **all passed** |

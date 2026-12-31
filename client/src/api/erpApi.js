@@ -16,7 +16,7 @@ const unwrap = (response) => response.data;
 export const erpApi = createApi({
   reducerPath: 'erpApi',
   baseQuery: axiosBaseQuery,
-  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport', 'Students', 'Promotions'],
+  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport', 'Students', 'Promotions', 'Certificates'],
   endpoints: (build) => ({
     publicSchoolInfo: build.query({
       query: () => ({ url: '/public/school-info' }),
@@ -262,6 +262,26 @@ export const erpApi = createApi({
       transformResponse: unwrap,
       invalidatesTags: ['Students', 'Promotions'],
     }),
+    studentAction: build.mutation({
+      query: ({ id, action, ...body }) => ({ url: `/students/${id}/${action}`, method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Students', 'Certificates'],
+    }),
+    certificates: build.query({
+      query: (studentId) => ({ url: `/students/${studentId}/certificates` }),
+      transformResponse: unwrap,
+      providesTags: ['Certificates'],
+    }),
+    certificate: build.query({
+      query: (id) => ({ url: `/certificates/${id}` }),
+      transformResponse: unwrap,
+      providesTags: ['Certificates'],
+    }),
+    cancelCertificate: build.mutation({
+      query: ({ id, reason }) => ({ url: `/certificates/${id}/cancel`, method: 'post', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Certificates'],
+    }),
   }),
 });
 
@@ -313,4 +333,8 @@ export const {
   usePromotionsQuery,
   useRunPromotionMutation,
   useUndoPromotionMutation,
+  useStudentActionMutation,
+  useCertificatesQuery,
+  useCertificateQuery,
+  useCancelCertificateMutation,
 } = erpApi;
