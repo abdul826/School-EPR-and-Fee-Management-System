@@ -353,3 +353,9 @@ Note: one full server run timed out two suites because the laptop slept (test cl
 |---|---|---|
 | `server/tests/receipts.integration.test.js` — signed receipt token (changed id / signature / secret / junk rejected); Half-A4 PDF (`/MediaBox [0 0 595.28 419.53]`, `%PDF`, file name = receipt no.) also for a voided receipt, staff only, School B 404; public verification without login returns receipt no., date, amount, mode and school name only (no student name or admission no.), `Cache-Control: no-store`; forged / foreign / junk token 404, other school's host 404; voided receipt shows `valid:false`; UPI link: "not configured" until the school sets its UPI ID, then the exact `upi://pay?pa=…&pn=…&am=1500.50&cu=INR&tn=…`, amount and student validated, teacher 403, School B 404 | 8 | ✅ |
 | **Totals** | **350 server + 104 client** | full run at M5.4 |
+## 2027-01-01 — Milestone M5.4 (Reports: payments, collection PDF, defaulters, items sold, detailed concessions)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/reports.integration.test.js` — payments report: all payments newest first with class / section, money split by mode (cash / UPI / cheque), advance credit used, voided and waiting cheques shown apart; filters (mode, dates, class, status, receipt number range with sort by serial), search by name / admission no. / receipt no., pagination, impossible filters 400; collection report PDF (landscape A4); defaulters: class by class, largest dues first, students who left excluded, narrows by month and class, late fee accrued today added, PDF; items sold: one-off charges grouped by item ignoring case and cancelled bills, date filter; detailed concessions: write-offs and concessions with bill, reason and approver, reversed ones only on request, filters and pagination; teacher 403 on every report, School B sees only its own | 12 | ✅ |
+| **Totals** | **362 server + 104 client** | full run at M5.5 |
