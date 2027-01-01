@@ -143,6 +143,7 @@ export async function writePlans(tenant, session, { year, batchId, actor, plans,
       billingPeriod: plan.period,
       dueDate: `${plan.period}-${pad2(dueDay)}`,
       lines: plan.lines,
+      hasPrevDue: plan.lines.some((l) => l.type === 'PREV_DUE'),
       ...plan.totals,
       paidPaise: 0,
       generationBatchId: batchId,
@@ -276,11 +277,16 @@ export async function generateFees(ctx, tenant, actor, input, meta) {
   return { dryRun: false, batchId: String(batch._id), ...summary };
 }
 
+/** A run that started long ago and never finished (the server stopped part way): its bills must be undoable. */
+const STALE_RUN_MS = 15 * 60 * 1000;
+const isIncomplete = (b) => b.status === 'RUNNING' && Date.now() - new Date(b.createdAt).getTime() > STALE_RUN_MS;
+
 export function batchView(b) {
+  const incomplete = isIncomplete(b);
   return {
     id: String(b._id),
     kind: b.kind,
-    status: b.status,
+    status: incomplete ? 'INCOMPLETE' : b.status,
     periods: b.periods.length > 1 ? [b.periods[0], b.periods.at(-1)] : b.periods,
     counts: b.counts,
     grossPaise: b.grossPaise ?? 0,
@@ -288,18 +294,30 @@ export function batchView(b) {
     createdAt: b.createdAt,
     undoneAt: b.undoneAt ?? null,
     undoReason: b.undoReason ?? null,
-    undoable: b.status === 'COMPLETED' && b.kind === 'BULK',
+    undoable: b.kind === 'BULK' && (b.status === 'COMPLETED' || incomplete),
   };
 }
 
 export async function listBatches(tenant) {
-  const batches = await tenant.models.FeeGenerationBatch.find({ status: { $in: ['COMPLETED', 'UNDONE'] } }).sort({ createdAt: -1 }).limit(30).lean();
+  const batches = await tenant.models.FeeGenerationBatch.find({
+    $or: [{ status: { $in: ['COMPLETED', 'UNDONE'] } }, { status: 'RUNNING', createdAt: { $lt: new Date(Date.now() - STALE_RUN_MS) } }],
+  })
+    .sort({ createdAt: -1 })
+    .limit(30)
+    .lean();
   return batches.map(batchView);
 }
 
 const undoSchema = z.object({ reason: z.string().trim().min(3, 'Enter a reason').max(300) });
 
-/** Undo Last Generation: only while nothing in the batch has been paid or adjusted by hand. */
+/** Bills of a batch that can no longer be cancelled silently: paid, or adjusted by hand (counted on the bill, so no large lookups). */
+const blockers = (FeeInvoice, batchId, session) =>
+  Promise.all([
+    FeeInvoice.countDocuments({ generationBatchId: batchId, isLive: true, paidPaise: { $gt: 0 } }).session(session ?? null),
+    FeeInvoice.countDocuments({ generationBatchId: batchId, isLive: true, manualConcessionCount: { $gt: 0 } }).session(session ?? null),
+  ]);
+
+/** Undo Last Generation: only while nothing in the batch has been paid or adjusted by hand. An unfinished run can be cleaned up the same way. */
 export async function undoGeneration(ctx, tenant, actor, id, input, meta) {
   const { reason } = parseWith(undoSchema, input);
   if (!OBJECT_ID_PATTERN.test(String(id))) throw Errors.notFound('Generation not found');
@@ -307,21 +325,21 @@ export async function undoGeneration(ctx, tenant, actor, id, input, meta) {
   const batch = await FeeGenerationBatch.findById(id).lean();
   if (!batch) throw Errors.notFound('Generation not found');
   if (batch.status === 'UNDONE') throw Errors.conflict('This generation was already undone');
-  if (batch.status !== 'COMPLETED' || batch.kind !== 'BULK') throw Errors.conflict('Only a completed bulk generation can be undone');
+  if (batch.kind !== 'BULK' || !(batch.status === 'COMPLETED' || isIncomplete(batch))) throw Errors.conflict('Only a completed bulk generation can be undone');
+  const claimFrom = batch.status;
 
-  const problems = [];
-  const paid = await FeeInvoice.countDocuments({ generationBatchId: batch._id, isLive: true, paidPaise: { $gt: 0 } });
-  if (paid) problems.push(`${paid} bill(s) already have a payment`);
-  const liveIds = await FeeInvoice.distinct('_id', { generationBatchId: batch._id, isLive: true });
-  const adjusted = await Concession.countDocuments({ invoiceId: { $in: liveIds }, type: { $in: ['WRITE_OFF', 'MANUAL'] }, revokedAt: null });
-  if (adjusted) problems.push(`${adjusted} bill(s) have a write-off or concession added by hand`);
+  const describe = ([paid, adjusted]) => [...(paid ? [`${paid} bill(s) already have a payment`] : []), ...(adjusted ? [`${adjusted} bill(s) have a write-off or concession added by hand`] : [])];
+  const problems = describe(await blockers(FeeInvoice, batch._id));
   if (problems.length) throw new AppError(409, 'UNDO_BLOCKED', 'This generation can no longer be undone', problems);
 
   const now = new Date();
   await withTransaction(ctx, async (session) => {
-    const claimed = await FeeGenerationBatch.updateOne({ _id: batch._id, status: 'COMPLETED' }, { $set: { status: 'UNDONE', undoneAt: now, undoneBy: actor.userId, undoReason: reason } }, { session });
+    const claimed = await FeeGenerationBatch.updateOne({ _id: batch._id, status: claimFrom }, { $set: { status: 'UNDONE', undoneAt: now, undoneBy: actor.userId, undoReason: reason } }, { session });
     if (claimed.modifiedCount !== 1) throw Errors.conflict('This generation was already undone');
-    await FeeInvoice.updateMany({ generationBatchId: batch._id, isLive: true }, { $set: { isLive: false, status: 'CANCELLED', cancelledAt: now, cancelledBy: actor.userId, cancelReason: `Generation undone: ${reason}` } }, { session });
+    // Checked again inside the transaction: a payment or write-off may have arrived since the first check.
+    const late = describe(await blockers(FeeInvoice, batch._id, session));
+    if (late.length) throw new AppError(409, 'UNDO_BLOCKED', 'This generation can no longer be undone', late);
+    await FeeInvoice.updateMany({ generationBatchId: batch._id, isLive: true }, { $set: { isLive: false, status: 'CANCELLED', cancelledAt: now, cancelledBy: actor.userId, cancelReason: `Generation undone: ${reason}` }, $inc: { version: 1 } }, { session });
     await Concession.updateMany({ generationBatchId: batch._id, revokedAt: null }, { $set: { revokedAt: now, revokedBy: actor.userId, revokeReason: `Generation undone: ${reason}` } }, { session });
   });
   await auditTenant(tenant, meta, { action: 'FEES_GENERATION_UNDONE', actorId: actor.userId, actorRole: actor.role, entityType: 'FeeGenerationBatch', entityId: batch._id, reason, metadata: batch.counts });

@@ -172,6 +172,7 @@ function RegenerateDialog({ student, ledger, onClose }) {
             {preview.replaced} bill(s) replaced, {preview.created} new. Before {formatINR(preview.beforePaise)} → after {formatINR(preview.afterPaise)}.
           </p>
           {preview.lockedPeriods.length > 0 && <p className="text-muted-foreground">Not touched (payment or write-off): {preview.lockedPeriods.map(formatPeriod).join(', ')}.</p>}
+          {preview.cancelledPeriods?.length > 0 && <p className="text-amber-700">Unpaid bills cancelled, nothing left to charge: {preview.cancelledPeriods.map(formatPeriod).join(', ')}.</p>}
           {preview.emptyPeriods.length > 0 && <p className="text-muted-foreground">Nothing to bill: {preview.emptyPeriods.map(formatPeriod).join(', ')}.</p>}
         </div>
       )}

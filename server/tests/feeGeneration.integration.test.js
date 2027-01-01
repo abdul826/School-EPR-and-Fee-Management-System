@@ -187,13 +187,51 @@ describe('undo last generation', () => {
     expect(paid.body.error.details[0]).toContain('payment');
     await A.tenant.models.FeeInvoice.updateOne({ _id: bill }, { $set: { paidPaise: 0 } });
 
-    const manual = await A.tenant.models.Concession.create({ type: 'WRITE_OFF', studentId: students.old.id, invoiceId: bill, amountPaise: 100 });
+    // Hand-made write-off through the API (the bill counts it), then reversed again.
+    const writeOff = await A.admin.post(`/api/v1/fees/invoices/${bill}/concessions`, { type: 'WRITE_OFF', amountPaise: 100, reason: 'Hardship' });
+    expect(writeOff.status).toBe(201);
     const adjusted = await A.admin.post(`/api/v1/fees/generate/${july.id}/undo`, { reason: 'Try undo' });
     expect(adjusted.body.error.details[0]).toContain('write-off');
-    await A.tenant.models.Concession.deleteOne({ _id: manual._id });
+    expect((await A.admin.post(`/api/v1/fees/concessions/${writeOff.body.data.id}/revoke`, { reason: 'Mistake' })).status).toBe(200);
+
+    // A new-admission bill that had a hand-made concession added and reversed is clean again: undo must not be blocked.
+    const freshBill = (await invoicesOf(students.fresh.id, '&period=2026-07'))[0];
+    const manual = await A.admin.post(`/api/v1/fees/invoices/${freshBill.id}/concessions`, { type: 'MANUAL', amountPaise: 100, reason: 'Merit' });
+    expect((await A.admin.post(`/api/v1/fees/concessions/${manual.body.data.id}/revoke`, { reason: 'Mistake' })).status).toBe(200);
 
     expect((await A.admin.post(`/api/v1/fees/generate/${july.id}/undo`, { reason: 'Clean undo' })).status).toBe(200);
     expect(await A.tenant.models.FeeInvoice.countDocuments({ generationBatchId: july.id, isLive: true })).toBe(0);
+  });
+
+  it('can clean up a run that never finished, but does not show one that is still running', async () => {
+    const { FeeGenerationBatch, FeeInvoice } = A.tenant.models;
+    const template = await FeeInvoice.findOne({ isLive: true }).lean();
+    const stale = await FeeGenerationBatch.create({ kind: 'BULK', academicYearId: A.year.id, periods: ['2027-02'], status: 'RUNNING' });
+    await FeeGenerationBatch.collection.updateOne({ _id: stale._id }, { $set: { createdAt: new Date(Date.now() - 3_600_000) } });
+    const running = await FeeGenerationBatch.create({ kind: 'BULK', academicYearId: A.year.id, periods: ['2027-03'], status: 'RUNNING' });
+    await FeeInvoice.create({
+      invoiceNo: 'INV-2026-27-999999',
+      studentId: template.studentId,
+      enrollmentId: template.enrollmentId,
+      academicYearId: template.academicYearId,
+      classId: template.classId,
+      sectionId: template.sectionId,
+      billingPeriod: '2027-02',
+      dueDate: '2027-02-10',
+      lines: [{ headName: 'Tuition', type: 'REGULAR', amountPaise: 1000 }],
+      grossPaise: 1000,
+      netPaise: 1000,
+      balancePaise: 1000,
+      generationBatchId: stale._id,
+    });
+
+    const batches = (await A.admin.get('/api/v1/fees/batches')).body.data;
+    expect(batches.find((b) => b.id === String(stale._id))).toMatchObject({ status: 'INCOMPLETE', undoable: true });
+    expect(batches.some((b) => b.id === String(running._id))).toBe(false);
+    expect((await A.admin.post(`/api/v1/fees/generate/${running._id}/undo`, { reason: 'Still running' })).status).toBe(409);
+    expect((await A.admin.post(`/api/v1/fees/generate/${stale._id}/undo`, { reason: 'Server stopped' })).body.data.status).toBe('UNDONE');
+    expect(await FeeInvoice.countDocuments({ generationBatchId: stale._id, isLive: true })).toBe(0);
+    await FeeGenerationBatch.deleteOne({ _id: running._id });
   });
 
   it('puts the previous dues on the first new bill after the bill that carried them is undone', async () => {
@@ -274,6 +312,21 @@ describe('concurrent generation', () => {
     expect(live.length).toBeGreaterThan(0);
     // Whatever the losing run wrote before it noticed is cancelled, not left behind.
     expect(await A.tenant.models.FeeGenerationBatch.countDocuments({ status: 'RUNNING' })).toBe(0);
+  });
+});
+
+describe('previous dues under concurrency', () => {
+  it('are billed on one bill only, even when two runs for different months overlap', async () => {
+    const { FeeInvoice } = A.tenant.models;
+    // Start clean: cancel the old student's live bills so both runs see "no previous dues billed yet".
+    await FeeInvoice.updateMany({ studentId: students.old.id, isLive: true }, { $set: { isLive: false, status: 'CANCELLED' } });
+    const results = await Promise.all([
+      gen({ periodFrom: '2026-10', periodTo: '2026-10', classIds: [A.classes['Class 1'].id] }),
+      gen({ periodFrom: '2026-11', periodTo: '2026-11', classIds: [A.classes['Class 1'].id] }),
+    ]);
+    expect(results.every((r) => [201, 409].includes(r.status))).toBe(true);
+    expect(results.some((r) => r.status === 201)).toBe(true);
+    expect(await FeeInvoice.countDocuments({ studentId: students.old.id, isLive: true, 'lines.type': 'PREV_DUE' })).toBe(1);
   });
 });
 

@@ -59,7 +59,7 @@ Code-review fixes (M3.11): cancelling a TC frees the TC slot so a corrected TC c
 Phase 2 was merged to `main` via PR #1 (`b674b44`).
 
 ## Phase 4 â€” Fee engine â€” **In Progress** (branch `phase-4/fee-engine`)
-Planned milestones (2026-12-31): M4.1 fee heads + fee policies Â· M4.2 fee structures (exact spread, bulk setup) + transport bulk update Â· M4.3 fee generation engine (monthly / multi-month, policies, concessions, batches, undo) Â· M4.4 regeneration, extra charges, write-off, bill lock, invoices API Â· M4.5 client Fee Setup + Fee Policies Â· M4.6 client Fee Generation + student fee ledger Â· M4.7 verification.
+Milestones (2026-12-31): M4.1 fee heads + fee policies Â· M4.2 fee structures (exact spread, bulk setup) + transport bulk update Â· M4.3 fee generation engine (monthly / multi-month, policies, concessions, batches, undo) Â· M4.4 regeneration, extra charges, write-off, bill lock, invoices API Â· M4.5 client Fee Setup + Fee Policies Â· M4.6 client Fee Generation + student fee ledger Â· M4.7 verification.
 
 | Milestone | Status | Notes |
 |---|---|---|
@@ -69,7 +69,7 @@ Planned milestones (2026-12-31): M4.1 fee heads + fee policies Â· M4.2 fee str
 | M4.4 Single-student regeneration (exclude heads, preview, locked months skipped), extra charges (own bill), write-off / % concession as recorded concessions (+ reverse), cancel bill, bill lock (409 BILL_LOCKED), invoices list + student fee ledger with late fee | Completed | 292 server tests |
 | M4.5 Client Fee Setup (heads with Optional / Spread / concession flags, class structures with live monthly hint and exact total, edit, bulk setup, delete, Update Transport Fees with preview) + Settings → Fee policies (late fee with mandatory cap, mid-session default + per-head rules) | Completed | 94 client tests |
 | M4.6 Client Fee Generation (month range, due day, class filter, preview → generate, earlier generations with Undo and reasons for blocked undo) + student Fees section in the student drawer (totals up to a month, bills with lock / late fee, add charge, regenerate with preview, write-off / % concession, reverse, cancel bill) | Completed | 104 client tests |
-| M4.7 Phase 4 verification | Planned | |
+| M4.7 Phase 4 verification: authorization matrix (+21 fee endpoints x 9 callers), mutation checks, independent code review -> 6 findings fixed (previous dues unique index, cancelled months + lost previous dues in regeneration, manual-concession counter, due-date validation, stale runs undoable, no big lookups on undo), browser E2E on demo-school | Completed | 318 server + 104 client tests |
 
 Phase 3 was merged to `main` via PR #2 (`a8f301a`).
 
@@ -95,6 +95,7 @@ All 12 decisions recorded (roadmap Â§"Business Decisions", PRD Â§4, ADR-016�
 - Work happens on feature branches; merges to `main` go through a GitHub pull request after owner review.
 - Dashboard shows only admission figures; student KPIs on the dashboard and fee KPIs arrive with Phases 4â€“5.
 - Student/staff photos are not uploaded yet (needs secure file storage); ID cards show initials in the photo box.
+- Fees: collecting payments, receipts, advance credit and reports are Phase 5; a student's Fees section (bills, extra charge, write-off, regenerate) lives in the student drawer until Collect Fee exists. Optional fee heads other than Transport need a per-student opt-in (not built). Late fee is computed on read and frozen at collection in Phase 5.
 - Teacher portal shows only "My class" (class teacher's students + Report to office); the full portal is Phase 7.
 - No self-service *forgot password* (staff reset via Office Logins; owner via platform support). Email/SMS reset needs a messaging provider (Phase 8).
 - Logo is a https URL; file upload arrives with secure file storage.

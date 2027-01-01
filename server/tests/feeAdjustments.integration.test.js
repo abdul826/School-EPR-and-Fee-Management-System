@@ -98,6 +98,16 @@ describe('single-student regeneration (FR-019)', () => {
     expect(await A.tenant.models.FeeInvoice.countDocuments({ studentId: students.plain.id, isLive: true, 'lines.type': 'PREV_DUE' })).toBe(1);
   });
 
+  it('never cancels the bill that carries the previous dues without a replacement, and names months that would be cancelled', async () => {
+    const both = [heads.tuition.id, heads.bus.id];
+    const post = (body) => A.admin.post('/api/v1/fees/generate/student', { studentId: students.plain.id, excludedFeeHeadIds: both, ...body });
+    const lost = await post({ periodFrom: '2026-04', periodTo: '2026-04', dryRun: false });
+    expect(lost.status).toBe(409);
+    expect(lost.body.error.code).toBe('PREVIOUS_DUES_WOULD_BE_LOST');
+    expect((await bill('plain', '2026-04')).status).toBe('UNPAID');
+    const preview = await post({ periodFrom: '2026-11', periodTo: '2026-12' });
+    expect(preview.body.data).toMatchObject({ dryRun: true, replaced: 0, created: 0, cancelledPeriods: ['2026-11', '2026-12'], beforePaise: 2 * 210900, afterPaise: 0 });
+  });
   it('rejects heads outside the structure, students who left, classes without a structure and bad ranges', async () => {
     const post = (body) => A.admin.post('/api/v1/fees/generate/student', { dryRun: false, ...body });
     expect((await post({ studentId: students.ishaan.id, periodFrom: '2026-08', periodTo: '2026-09', excludedFeeHeadIds: [heads.registration.id] })).status).toBe(400);
@@ -127,6 +137,9 @@ describe('extra charges (FR-020)', () => {
     expect((await post({ feeHeadId: '000000000000000000000000' })).status).toBe(400);
     expect((await post({ studentId: students.leaver.id })).status).toBe(409);
     expect((await post({ studentId: '000000000000000000000000' })).status).toBe(404);
+    expect((await post({ dueDate: '2026-13-45' })).status).toBe(400);
+    expect((await post({ dueDate: '2026-02-31' })).status).toBe(400);
+    expect((await post({ dueDate: '2027-03-15' })).status).toBe(201);
   });
 });
 

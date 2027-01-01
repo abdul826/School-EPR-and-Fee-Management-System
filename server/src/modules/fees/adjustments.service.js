@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { AppError, Errors } from '../../lib/errors.js';
 import { auditTenant } from '../../lib/audit.js';
 import { daysInMonth } from '../../lib/billing.js';
-import { objectId, requiredText, todayIST } from '../../lib/fields.js';
+import { isoDate, objectId, requiredText, todayIST } from '../../lib/fields.js';
 import { paise, percentOf, positivePaise } from '../../lib/money.js';
 import { OBJECT_ID_PATTERN, parseWith } from '../../lib/validate.js';
 import { withTransaction } from '../../lib/transaction.js';
@@ -29,7 +29,7 @@ const extraSchema = z.object({
   description: requiredText(80, 'Enter what the charge is for').refine((v) => v.length >= 2, 'Enter what the charge is for'),
   feeHeadId: objectId.optional(),
   amountPaise: positivePaise,
-  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  dueDate: isoDate.optional(),
   note: z.string().trim().max(300).optional(),
 });
 
@@ -104,7 +104,7 @@ export async function addConcession(ctx, tenant, actor, invoiceId, input, meta) 
     const balancePaise = invoice.balancePaise - amount;
     const updated = await tenant.models.FeeInvoice.updateOne(
       { _id: invoice._id, version: invoice.version, isLive: true },
-      { $set: { balancePaise, netPaise: invoice.netPaise - amount, concessionPaise: invoice.concessionPaise + amount, status: statusOf(invoice.paidPaise, balancePaise) }, $inc: { version: 1 } },
+      { $set: { balancePaise, netPaise: invoice.netPaise - amount, concessionPaise: invoice.concessionPaise + amount, status: statusOf(invoice.paidPaise, balancePaise) }, $inc: { version: 1, manualConcessionCount: 1 } },
       { session }
     );
     if (updated.modifiedCount !== 1) throw Errors.conflict('The bill was changed at the same time. Reload and try again.');
@@ -137,7 +137,7 @@ export async function revokeConcession(ctx, tenant, actor, id, input, meta) {
     const balancePaise = invoice.balancePaise + concession.amountPaise;
     const updated = await tenant.models.FeeInvoice.updateOne(
       { _id: invoice._id, version: invoice.version },
-      { $set: { balancePaise, netPaise: invoice.netPaise + concession.amountPaise, concessionPaise: invoice.concessionPaise - concession.amountPaise, status: statusOf(invoice.paidPaise, balancePaise) }, $inc: { version: 1 } },
+      { $set: { balancePaise, netPaise: invoice.netPaise + concession.amountPaise, concessionPaise: invoice.concessionPaise - concession.amountPaise, status: statusOf(invoice.paidPaise, balancePaise) }, $inc: { version: 1, manualConcessionCount: -1 } },
       { session }
     );
     if (updated.modifiedCount !== 1) throw Errors.conflict('The bill was changed at the same time. Reload and try again.');

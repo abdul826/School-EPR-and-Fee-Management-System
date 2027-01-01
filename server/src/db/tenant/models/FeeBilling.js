@@ -41,6 +41,10 @@ export const feeInvoiceSchema = new mongoose.Schema(
     status: { type: String, enum: INVOICE_STATUSES, default: 'UNPAID' },
     // False once cancelled, so a replacement bill for the same month is allowed by the unique index.
     isLive: { type: Boolean, default: true },
+    // True when this bill carries the student's previous dues; a unique index keeps it to one live bill per student.
+    hasPrevDue: { type: Boolean, default: false },
+    // Write-offs / concessions added by hand and not reversed; such a bill is never regenerated or undone silently.
+    manualConcessionCount: { type: Number, default: 0, min: 0 },
     generationBatchId: { type: ObjectId },
     // The rules used when the bill was made (ADR-018).
     policySnapshot: { type: mongoose.Schema.Types.Mixed },
@@ -57,6 +61,9 @@ export const feeInvoiceSchema = new mongoose.Schema(
 feeInvoiceSchema.index({ invoiceNo: 1 }, { unique: true });
 // One live monthly bill per student and month: makes generation idempotent even under races.
 feeInvoiceSchema.index({ studentId: 1, billingPeriod: 1 }, { unique: true, partialFilterExpression: { kind: 'MONTHLY', isLive: true } });
+// Previous dues are billed once: two runs that overlap cannot both attach them.
+feeInvoiceSchema.index({ studentId: 1 }, { unique: true, partialFilterExpression: { hasPrevDue: true, isLive: true } });
+feeInvoiceSchema.index({ generationBatchId: 1, isLive: 1 });
 feeInvoiceSchema.index({ academicYearId: 1, classId: 1, sectionId: 1, billingPeriod: 1 });
 feeInvoiceSchema.index({ studentId: 1, academicYearId: 1 });
 feeInvoiceSchema.index({ generationBatchId: 1 });

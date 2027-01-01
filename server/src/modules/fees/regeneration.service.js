@@ -43,11 +43,9 @@ export async function regenerateStudent(ctx, tenant, actor, input, meta) {
 
   const student = row.student;
   const existing = await FeeInvoice.find({ studentId: student._id, billingPeriod: { $in: periods }, kind: 'MONTHLY', isLive: true }).lean();
-  const adjusted = new Set(
-    (await Concession.find({ invoiceId: { $in: existing.map((i) => i._id) }, type: { $in: ['WRITE_OFF', 'MANUAL'] }, revokedAt: null }, { invoiceId: 1 }).lean()).map((c) => String(c.invoiceId))
-  );
   const byPeriod = new Map(existing.map((i) => [i.billingPeriod, i]));
-  const lockedPeriods = periods.filter((p) => byPeriod.has(p) && (isLocked(byPeriod.get(p)) || adjusted.has(String(byPeriod.get(p)._id))));
+  // A payment or a hand-made write-off / concession (counted on the bill) keeps the month as it is.
+  const lockedPeriods = periods.filter((p) => byPeriod.has(p) && (isLocked(byPeriod.get(p)) || byPeriod.get(p).manualConcessionCount > 0));
   const replaceable = existing.filter((i) => !lockedPeriods.includes(i.billingPeriod));
 
   const prevDueElsewhere = await FeeInvoice.exists({ studentId: student._id, isLive: true, 'lines.type': 'PREV_DUE', _id: { $nin: replaceable.map((i) => i._id) } });
@@ -70,7 +68,13 @@ export async function regenerateStudent(ctx, tenant, actor, input, meta) {
     plans.push({ studentId: student._id, enrollmentId: row.enrollment._id, classId: row.enrollment.classId, sectionId: row.enrollment.sectionId, period, lines, concessions: plan.concessions, totals: totalsFor(lines, plan.concessions) });
   }
 
+  // Previous dues that sat on a bill about to be cancelled must land on a new bill, or they would vanish.
+  if (prevDuePending && replaceable.some((i) => i.lines.some((l) => l.type === 'PREV_DUE'))) {
+    throw new AppError(409, 'PREVIOUS_DUES_WOULD_BE_LOST', 'The previous dues of this student are on a bill that would be cancelled without a replacement. Choose a range that still has something to bill.');
+  }
   const replacedPeriods = plans.filter((p) => byPeriod.has(p.period)).map((p) => p.period);
+  // Unpaid bills in months where nothing is left to charge are cancelled too; say so in the preview.
+  const cancelledPeriods = replaceable.filter((i) => !plans.some((p) => p.period === i.billingPeriod)).map((i) => i.billingPeriod);
   const summary = {
     academicYear: year.name,
     studentId: String(student._id),
@@ -80,9 +84,10 @@ export async function regenerateStudent(ctx, tenant, actor, input, meta) {
     replacedPeriods,
     lockedPeriods,
     emptyPeriods,
-    // What the replaced bills said before, so the change is visible before it is confirmed.
-    beforePaise: sum(replaceable.filter((i) => replacedPeriods.includes(i.billingPeriod)).map((i) => i.netPaise)),
-    afterPaise: sum(plans.filter((p) => byPeriod.has(p.period)).map((p) => p.totals.netPaise)),
+    cancelledPeriods,
+    // What the replaced and cancelled bills said before, so the change is visible before it is confirmed.
+    beforePaise: sum(replaceable.map((i) => i.netPaise)),
+    afterPaise: sum(plans.map((p) => p.totals.netPaise)),
   };
   if (data.dryRun) return { dryRun: true, ...summary };
   if (!plans.length && !replaceable.length) throw new AppError(409, 'NOTHING_TO_GENERATE', lockedPeriods.length ? 'All these months are locked by payments or write-offs' : 'Nothing to bill for these months');
@@ -101,7 +106,17 @@ export async function regenerateStudent(ctx, tenant, actor, input, meta) {
     await withTransaction(ctx, async (session) => {
       const ids = replaceable.map((i) => i._id);
       if (ids.length) {
-        await FeeInvoice.updateMany({ _id: { $in: ids } }, { $set: { isLive: false, status: 'CANCELLED', cancelledAt: now, cancelledBy: actor.userId, cancelReason: 'Regenerated' } }, { session });
+        // Each bill is cancelled only if it is exactly as it was when planned (no payment or write-off slipped in meanwhile).
+        const cancelled = await FeeInvoice.bulkWrite(
+          replaceable.map((i) => ({
+            updateOne: {
+              filter: { _id: i._id, version: i.version ?? 0, paidPaise: 0, isLive: true },
+              update: { $set: { isLive: false, status: 'CANCELLED', cancelledAt: now, cancelledBy: actor.userId, cancelReason: 'Regenerated' }, $inc: { version: 1 } },
+            },
+          })),
+          { session, ordered: true }
+        );
+        if (cancelled.modifiedCount !== ids.length) throw Errors.conflict('A bill of this student was changed at the same moment. Nothing was kept; please try again.');
         await Concession.updateMany({ invoiceId: { $in: ids }, revokedAt: null }, { $set: { revokedAt: now, revokedBy: actor.userId, revokeReason: 'Bill regenerated' } }, { session });
       }
       if (plans.length) await writePlans(tenant, session, { year, batchId: batch._id, actor, plans, dueDay: data.dueDay, policies });

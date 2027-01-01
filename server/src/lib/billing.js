@@ -31,6 +31,8 @@ export const daysBetween = (from, to) => dayNumber(to) - dayNumber(from);
  */
 export function computeLateFee({ policy, dueDate, balancePaise, asOf }) {
   if (!policy?.enabled || !dueDate || balancePaise <= 0) return { daysLate: 0, lateFeePaise: 0 };
-  const daysLate = Math.max(0, daysBetween(dueDate, asOf) - policy.graceDays);
+  const late = daysBetween(dueDate, asOf) - policy.graceDays;
+  if (!Number.isFinite(late)) return { daysLate: 0, lateFeePaise: 0 };
+  const daysLate = Math.max(0, late);
   return { daysLate, lateFeePaise: Math.min(daysLate * policy.perDayPaise, policy.maxCapPaise) };
 }

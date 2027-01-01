@@ -59,6 +59,7 @@ describe('Fee Generation page', () => {
     { id: id(90), kind: 'BULK', status: 'COMPLETED', periods: ['2026-04', '2026-06'], counts: { invoices: 9 }, grossPaise: 1_408_100, createdAt: '2026-04-01T10:00:00Z', undoable: true },
     { id: id(91), kind: 'BULK', status: 'UNDONE', periods: ['2026-07'], counts: { invoices: 3 }, grossPaise: 600_000, createdAt: '2026-04-02T10:00:00Z', undoReason: 'Wrong due day', undoable: false },
     { id: id(92), kind: 'STUDENT', status: 'COMPLETED', periods: ['2026-08', '2027-03'], counts: { invoices: 8 }, grossPaise: 1_687_200, createdAt: '2026-04-03T10:00:00Z', undoable: false },
+    { id: id(93), kind: 'BULK', status: 'INCOMPLETE', periods: ['2026-09'], counts: { invoices: 0 }, grossPaise: 0, createdAt: '2026-04-04T10:00:00Z', undoable: true },
   ];
 
   it('previews first, then generates the chosen months for the chosen classes', async () => {
@@ -109,7 +110,9 @@ describe('Fee Generation page', () => {
     expect(within(history).getByText('Undone')).toBeInTheDocument();
     expect(within(history).getByText('Undone: Wrong due day')).toBeInTheDocument();
     expect(within(history).getByText('One student')).toBeInTheDocument();
-    expect(within(history).getAllByRole('button', { name: /^Undo/ })).toHaveLength(1);
+    expect(within(history).getByText('Incomplete')).toBeInTheDocument();
+    expect(within(history).getByText(/The run stopped before finishing/)).toBeInTheDocument();
+    expect(within(history).getAllByRole('button', { name: /^Undo/ })).toHaveLength(2);
     await user.click(within(history).getByRole('button', { name: 'Undo Apr 2026 – Jun 2026' }));
     const dialog = await screen.findByRole('dialog');
     const submit = within(dialog).getByRole('button', { name: 'Undo generation' });
@@ -243,7 +246,7 @@ describe('student fee ledger', () => {
   });
 
   it('regenerates without transport after a preview that shows the change', async () => {
-    const result = { dryRun: true, replaced: 8, created: 0, lockedPeriods: ['2026-04'], emptyPeriods: [], beforePaise: 2_567_200, afterPaise: 1_687_200 };
+    const result = { dryRun: true, replaced: 8, created: 0, lockedPeriods: ['2026-04'], emptyPeriods: [], cancelledPeriods: ['2027-03'], beforePaise: 2_567_200, afterPaise: 1_687_200 };
     const calls = renderLedger({ 'POST /fees/generate/student': ({ data }) => ok({ ...result, dryRun: data.dryRun }) });
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: /regenerate fees/i }));
@@ -256,6 +259,7 @@ describe('student fee ledger', () => {
     const preview = await within(dialog).findByLabelText('Preview');
     expect(preview).toHaveTextContent('8 bill(s) replaced, 0 new. Before ₹25,672 → after ₹16,872.');
     expect(preview).toHaveTextContent('Not touched (payment or write-off): Apr 2026');
+    expect(preview).toHaveTextContent('Unpaid bills cancelled, nothing left to charge: Mar 2027');
     expect(sent(calls, 'POST', '/fees/generate/student')).toEqual({ studentId: id(100), academicYearId: year.id, periodFrom: '2026-08', periodTo: '2027-03', excludedFeeHeadIds: [id(3)], dryRun: true });
     await user.click(submit);
     await waitFor(() => expect(sent(calls, 'POST', '/fees/generate/student').dryRun).toBe(false));

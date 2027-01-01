@@ -31,6 +31,14 @@ describe('late fee (Q-08)', () => {
     expect(computeLateFee({ ...base, asOf: '2026-12-31' }).lateFeePaise).toBe(5000);
   });
 
+  it('is zero for an impossible due date instead of NaN', () => {
+    expect(computeLateFee({ ...base, dueDate: '2026-13-45', asOf: '2026-12-31' })).toEqual({ daysLate: 0, lateFeePaise: 0 });
+  });
+
+  it('is zero for an impossible due date instead of NaN', () => {
+    expect(computeLateFee({ ...base, dueDate: '2026-13-45', asOf: '2026-12-31' })).toEqual({ daysLate: 0, lateFeePaise: 0 });
+  });
+
   it('is zero when disabled, when nothing is owed, or before the due date', () => {
     expect(computeLateFee({ ...base, policy: { ...policy, enabled: false }, asOf: '2026-12-31' }).lateFeePaise).toBe(0);
     expect(computeLateFee({ ...base, balancePaise: 0, asOf: '2026-12-31' }).lateFeePaise).toBe(0);

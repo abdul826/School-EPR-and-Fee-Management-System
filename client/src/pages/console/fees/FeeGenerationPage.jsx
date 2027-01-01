@@ -209,10 +209,11 @@ function History() {
           {batches.map((b) => (
             <li key={b.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <span className="font-medium">{periodLabel(b.periods)}</span>
-              <Badge tone={b.status === 'UNDONE' ? 'danger' : 'success'}>{b.status === 'UNDONE' ? 'Undone' : b.kind === 'STUDENT' ? 'One student' : 'Generated'}</Badge>
+              <Badge tone={b.status === 'UNDONE' || b.status === 'INCOMPLETE' ? 'danger' : 'success'}>{b.status === 'UNDONE' ? 'Undone' : b.status === 'INCOMPLETE' ? 'Incomplete' : b.kind === 'STUDENT' ? 'One student' : 'Generated'}</Badge>
               <span className="text-muted-foreground tabular-amount">
                 {b.counts.invoices} bills · {formatINR(b.grossPaise)} · {formatDateTime(b.createdAt)}
               </span>
+              {b.status === 'INCOMPLETE' && <span className="text-xs text-amber-700">The run stopped before finishing. Undo removes the bills it made.</span>}
               {b.status === 'UNDONE' && b.undoReason && <span className="text-xs text-muted-foreground">Undone: {b.undoReason}</span>}
               {b.undoable && (
                 <Button variant="outline" size="sm" className="ml-auto" onClick={() => setUndoing(b)} aria-label={`Undo ${periodLabel(b.periods)}`}>
