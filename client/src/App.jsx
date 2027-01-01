@@ -30,6 +30,9 @@ const StaffPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'Sta
 const TransportPage = named(() => import('@/pages/console/TransportPage'), 'TransportPage');
 const FeeSetupPage = named(() => import('@/pages/console/fees/FeeSetupPage'), 'FeeSetupPage');
 const FeeGenerationPage = named(() => import('@/pages/console/fees/FeeGenerationPage'), 'FeeGenerationPage');
+const CollectFeePage = named(() => import('@/pages/console/fees/CollectFeePage'), 'CollectFeePage');
+const ReceiptPrintPage = named(() => import('@/pages/print/ReceiptPrintPage'), 'ReceiptPrintPage');
+const VerifyReceiptPage = named(() => import('@/pages/public/VerifyReceiptPage'), 'VerifyReceiptPage');
 
 /** Console pages that are implemented; every other menu item shows the honest placeholder. */
 const consolePages = {
@@ -45,6 +48,7 @@ const consolePages = {
   'recycle-bin': RecycleBinPage,
   'fee-setup': FeeSetupPage,
   'fee-generation': FeeGenerationPage,
+  'collect-fee': CollectFeePage,
 };
 
 function consolePage(item) {
@@ -66,6 +70,7 @@ export function AppRoutes() {
           {/* Decision Q-01: the public "Register" button leads to Apply for Admission. */}
           <Route path="/register" element={<Navigate to="/apply" replace />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/verify/:token" element={<VerifyReceiptPage />} />
           <Route
             path="/home"
             element={
@@ -100,6 +105,14 @@ export function AppRoutes() {
             element={
               <RequireAuth roles={STAFF_ROLES}>
                 <CertificatePrintPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/print/receipt/:id"
+            element={
+              <RequireAuth roles={STAFF_ROLES}>
+                <ReceiptPrintPage />
               </RequireAuth>
             }
           />

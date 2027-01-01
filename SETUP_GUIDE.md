@@ -182,7 +182,7 @@ Address mein **school ka slug + `.localhost`** zaroori hai (sirf `localhost:5173
 | 2 | Login (email/mobile), forced password change, Office Logins, public website + Apply for Admission, Admissions queue, Platform console |
 | 3 | Academic setup, Teachers/Staff, Transport, Students (import/export, promote + Undo Services, Mark Left/TC, Bonafide, Recycle Bin, ID cards, parent/teacher logins) |
 | 4 | Fee Setup, Fee policies, Fee Generation (+Undo), student Fees section (extra charge, write-off, regenerate) |
-| 5 | *(ban raha hai)* Collect Fee, receipts, Advance Credit, reports |
+| 5 | *(ban raha hai)* Collect Fee (Cash / UPI QR / Cheque), receipts (Half-A4 + QR verify), Void, Advance Credit, Settings → Payments (UPI ID); reports agle milestone mein |
 | 6–9 | Planned: Razorpay test mode, attendance/exams/timetable, analytics/WhatsApp, backup/PWA |
 
 ## Version history

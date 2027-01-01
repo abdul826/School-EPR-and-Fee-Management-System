@@ -2,9 +2,9 @@ import { createApi } from '@reduxjs/toolkit/query/react';
 import { api, toApiError } from '@/api/client';
 
 /** RTK Query over the shared axios client, so CSRF and session refresh apply to every call. */
-async function axiosBaseQuery({ url, method = 'get', data, params }) {
+async function axiosBaseQuery({ url, method = 'get', data, params, headers }) {
   try {
-    const response = await api.request({ url, method, data, params });
+    const response = await api.request({ url, method, data, params, headers });
     return { data: response.data };
   } catch (error) {
     return { error: toApiError(error) };
@@ -16,7 +16,7 @@ const unwrap = (response) => response.data;
 export const erpApi = createApi({
   reducerPath: 'erpApi',
   baseQuery: axiosBaseQuery,
-  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport', 'Students', 'Promotions', 'Certificates', 'RecycleBin', 'FeeSetup', 'Invoices'],
+  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport', 'Students', 'Promotions', 'Certificates', 'RecycleBin', 'FeeSetup', 'Invoices', 'Payments', 'PaymentSettings'],
   endpoints: (build) => ({
     publicSchoolInfo: build.query({
       query: () => ({ url: '/public/school-info' }),
@@ -402,6 +402,54 @@ export const erpApi = createApi({
       transformResponse: unwrap,
       invalidatesTags: ['Invoices'],
     }),
+    collectPayment: build.mutation({
+      query: ({ idempotencyKey, ...body }) => ({ url: '/payments/collect', method: 'post', data: body, headers: { 'Idempotency-Key': idempotencyKey } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Invoices', 'Payments'],
+    }),
+    studentPayments: build.query({
+      query: (studentId) => ({ url: `/payments/student/${studentId}` }),
+      transformResponse: unwrap,
+      providesTags: ['Payments'],
+    }),
+    voidPayment: build.mutation({
+      query: ({ id, reason }) => ({ url: `/payments/${id}/void`, method: 'post', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Invoices', 'Payments'],
+    }),
+    clearCheque: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/payments/${id}/cheque/clear`, method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Invoices', 'Payments'],
+    }),
+    bounceCheque: build.mutation({
+      query: ({ id, reason }) => ({ url: `/payments/${id}/cheque/bounce`, method: 'post', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Payments'],
+    }),
+    receipt: build.query({
+      query: (id) => ({ url: `/receipts/${id}` }),
+      transformResponse: unwrap,
+      providesTags: ['Payments'],
+    }),
+    upiQr: build.query({
+      query: (params) => ({ url: '/payments/upi-qr', params }),
+      transformResponse: unwrap,
+    }),
+    paymentSettings: build.query({
+      query: () => ({ url: '/payments/settings' }),
+      transformResponse: unwrap,
+      providesTags: ['PaymentSettings'],
+    }),
+    updatePaymentSettings: build.mutation({
+      query: (body) => ({ url: '/payments/settings', method: 'put', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['PaymentSettings'],
+    }),
+    verifyReceipt: build.query({
+      query: (token) => ({ url: `/public/receipts/verify/${token}` }),
+      transformResponse: unwrap,
+    }),
   }),
 });
 
@@ -481,4 +529,14 @@ export const {
   useAddConcessionMutation,
   useRevokeConcessionMutation,
   useCancelInvoiceMutation,
+  useCollectPaymentMutation,
+  useStudentPaymentsQuery,
+  useVoidPaymentMutation,
+  useClearChequeMutation,
+  useBounceChequeMutation,
+  useReceiptQuery,
+  useUpiQrQuery,
+  usePaymentSettingsQuery,
+  useUpdatePaymentSettingsMutation,
+  useVerifyReceiptQuery,
 } = erpApi;

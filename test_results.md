@@ -359,3 +359,10 @@ Note: one full server run timed out two suites because the laptop slept (test cl
 |---|---|---|
 | `server/tests/reports.integration.test.js` — payments report: all payments newest first with class / section, money split by mode (cash / UPI / cheque), advance credit used, voided and waiting cheques shown apart; filters (mode, dates, class, status, receipt number range with sort by serial), search by name / admission no. / receipt no., pagination, impossible filters 400; collection report PDF (landscape A4); defaulters: class by class, largest dues first, students who left excluded, narrows by month and class, late fee accrued today added, PDF; items sold: one-off charges grouped by item ignoring case and cancelled bills, date filter; detailed concessions: write-offs and concessions with bill, reason and approver, reversed ones only on request, filters and pagination; teacher 403 on every report, School B sees only its own | 12 | ✅ |
 | **Totals** | **362 server + 104 client** | full run at M5.5 |
+## 2027-01-01 — Milestone M5.5 (Client: Collect Fee, receipt page, verify page, Settings → Payments)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/collectFee.test.jsx` — find a student by parent name and see dues and advance credit; collect cash with an `Idempotency-Key` header (no reference sent for cash); a failed request retried unchanged keeps the same key; cheque needs a cheque number and is recorded as pending; UPI shows a Settings link when no UPI ID is set; payments list with VOIDED badge, void with a reason, clear a pending cheque; printable Half-A4 receipt with breakdown, advance credit line, VOID mark and QR; public verify page shows only receipt facts (no student name) and a clear message for a bad code; Settings → Payments saves UPI ID, payee name and prefix | 10 | ✅ |
+| `client/src/App.test.jsx` — the honest-placeholder test now uses Analytics, since Collect Fee is built | 10 | ✅ |
+| **Totals** | **362 server + 114 client** | client full run, lint and production build passed; full server run at M5.7 |
