@@ -123,9 +123,13 @@ describe('collecting a payment', () => {
     expect(credit).toBe(160000);
     expect((await A.admin.get(`/api/v1/payments/student/${students.main.id}/credit-ledger`)).body.data).toMatchObject({ balancePaise: credit, entries: [{ type: 'ADDED', amountPaise: credit, balanceAfterPaise: credit }] });
 
-    expect((await A.admin.post('/api/v1/fees/generate', { periodFrom: '2026-07', periodTo: '2026-07', classIds: [A.classes['Class 1'].id], dryRun: false })).status).toBe(201);
+    // New bills are settled from the wallet right after generation (M5.2): July is paid without any cash.
+    const generated = await A.admin.post('/api/v1/fees/generate', { periodFrom: '2026-07', periodTo: '2026-07', classIds: [A.classes['Class 1'].id], dryRun: false });
+    expect(generated.status).toBe(201);
+    expect((await bills('main')).find((b) => b.billingPeriod === '2026-07')).toMatchObject({ status: 'PAID', balancePaise: 0 });
+    expect(await wallet('main')).toBe(credit - 100000);
     const next = await pay({ studentId: students.main.id, amountPaise: 10000, upTo: '2026-07' });
-    expect(next.body.data.payment).toMatchObject({ creditUsedPaise: 100000, creditAddedPaise: 10000 });
+    expect(next.body.data.payment).toMatchObject({ creditUsedPaise: 0, creditAddedPaise: 10000 });
     expect(await wallet('main')).toBe(credit - 100000 + 10000);
     const ledger = (await A.admin.get(`/api/v1/payments/student/${students.main.id}/credit-ledger`)).body.data;
     expect(ledger.entries.map((e) => e.type)).toEqual(['ADDED', 'USED', 'ADDED']);

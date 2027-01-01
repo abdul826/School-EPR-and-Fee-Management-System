@@ -179,6 +179,41 @@ describe('Phase 4 authorization matrix (School A host)', () => {
   }
 });
 
+/** Phase 5 (payments, receipts, reports): School Super Admin and School Admin only, except the public receipt check behind the QR code. */
+const phase5 = [
+  ['POST /payments/collect (no Idempotency-Key)', (c) => c.post('/api/v1/payments/collect', {}), only(STAFF, 400)],
+  ['POST /payments/collect (invalid body)', (c) => c.post('/api/v1/payments/collect', {}, { 'Idempotency-Key': 'matrix-key-0001' }), only(STAFF, 400)],
+  ['GET /payments/upi-qr (invalid query)', (c) => c.get('/api/v1/payments/upi-qr'), only(STAFF, 400)],
+  ['GET /payments/settings', (c) => c.get('/api/v1/payments/settings'), only(STAFF, 200)],
+  ['PUT /payments/settings (invalid body)', (c) => c.put('/api/v1/payments/settings', { upiVpa: 'not a upi id' }), only(STAFF, 400)],
+  ['GET /payments/student/:id', (c) => c.get(`/api/v1/payments/student/${NO_ID}`), only(STAFF, 404)],
+  ['GET /payments/student/:id/credit-ledger', (c) => c.get(`/api/v1/payments/student/${NO_ID}/credit-ledger`), only(STAFF, 404)],
+  ['GET /payments/:id', (c) => c.get(`/api/v1/payments/${NO_ID}`), only(STAFF, 404)],
+  ['POST /payments/:id/void (no reason)', (c) => c.post(`/api/v1/payments/${NO_ID}/void`, {}), only(STAFF, 400)],
+  ['POST /payments/:id/cheque/clear', (c) => c.post(`/api/v1/payments/${NO_ID}/cheque/clear`, {}), only(STAFF, 404)],
+  ['POST /payments/:id/cheque/bounce (no reason)', (c) => c.post(`/api/v1/payments/${NO_ID}/cheque/bounce`, {}), only(STAFF, 400)],
+  ['GET /receipts/:id', (c) => c.get(`/api/v1/receipts/${NO_ID}`), only(STAFF, 404)],
+  ['GET /receipts/:id/pdf', (c) => c.get(`/api/v1/receipts/${NO_ID}/pdf`), only(STAFF, 404)],
+  ['GET /reports/payments', (c) => c.get('/api/v1/reports/payments'), only(STAFF, 200)],
+  ['GET /reports/payments/pdf', (c) => c.get('/api/v1/reports/payments/pdf'), only(STAFF, 200)],
+  ['GET /reports/defaulters', (c) => c.get('/api/v1/reports/defaulters'), only(STAFF, 200)],
+  ['GET /reports/defaulters/pdf', (c) => c.get('/api/v1/reports/defaulters/pdf'), only(STAFF, 200)],
+  ['GET /reports/items-sold', (c) => c.get('/api/v1/reports/items-sold'), only(STAFF, 200)],
+  ['GET /reports/concessions', (c) => c.get('/api/v1/reports/concessions'), only(STAFF, 200)],
+  // Public on purpose: a forged or unknown code is always "not found", whoever asks.
+  ['GET /public/receipts/verify/:token (forged)', (c) => c.get('/api/v1/public/receipts/verify/forged.token'), Object.fromEntries(ALL.map((r) => [r, 404]))],
+];
+
+describe('Phase 5 authorization matrix (School A host)', () => {
+  for (const [label, call, expected] of phase5) {
+    it(label, async () => {
+      const actual = {};
+      for (const caller of ALL) actual[caller] = (await call(callers[caller])).status;
+      expect(actual).toEqual(expected);
+    });
+  }
+});
+
 describe('Phase 2 authorization matrix (School A host)', () => {
   for (const [label, call, expected] of matrix) {
     it(label, async () => {

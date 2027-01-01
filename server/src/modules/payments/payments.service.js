@@ -437,6 +437,7 @@ export async function getPayment(tenant, id) {
 
 export async function listStudentPayments(tenant, studentId) {
   if (!OBJECT_ID_PATTERN.test(String(studentId))) throw Errors.notFound('Student not found');
+  if (!(await tenant.models.Student.exists({ _id: studentId, deletedAt: null }))) throw Errors.notFound('Student not found');
   const payments = await tenant.models.Payment.find({ studentId }).sort({ createdAt: -1 }).limit(200).lean();
   return payments.map(paymentView);
 }
