@@ -16,7 +16,7 @@ const unwrap = (response) => response.data;
 export const erpApi = createApi({
   reducerPath: 'erpApi',
   baseQuery: axiosBaseQuery,
-  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport', 'Students', 'Promotions', 'Certificates', 'RecycleBin', 'FeeSetup', 'Invoices', 'Payments', 'PaymentSettings'],
+  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport', 'Students', 'Promotions', 'Certificates', 'RecycleBin', 'FeeSetup', 'Invoices', 'Payments', 'PaymentSettings', 'Gateway', 'Portal'],
   endpoints: (build) => ({
     publicSchoolInfo: build.query({
       query: () => ({ url: '/public/school-info' }),
@@ -450,6 +450,78 @@ export const erpApi = createApi({
       query: (token) => ({ url: `/public/receipts/verify/${token}` }),
       transformResponse: unwrap,
     }),
+    gatewayStatus: build.query({
+      query: () => ({ url: '/integrations/razorpay' }),
+      transformResponse: unwrap,
+      providesTags: ['Gateway'],
+    }),
+    connectGateway: build.mutation({
+      query: (body) => ({ url: '/integrations/razorpay', method: 'put', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Gateway'],
+    }),
+    disconnectGateway: build.mutation({
+      query: () => ({ url: '/integrations/razorpay', method: 'delete' }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Gateway'],
+    }),
+    setOnlinePayments: build.mutation({
+      query: (enabled) => ({ url: '/integrations/razorpay/online', method: 'put', data: { enabled } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Gateway', 'Portal'],
+    }),
+    gatewayOauthUrl: build.query({
+      query: () => ({ url: '/integrations/razorpay/connect' }),
+      transformResponse: unwrap,
+    }),
+    reconcileGateway: build.mutation({
+      query: () => ({ url: '/integrations/razorpay/reconcile', method: 'post', data: {} }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Payments', 'Invoices', 'Portal'],
+    }),
+    refundPayment: build.mutation({
+      query: ({ id, reason }) => ({ url: `/payments/${id}/refund`, method: 'post', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Invoices', 'Payments'],
+    }),
+    onlinePaymentsReport: build.query({
+      query: (params) => ({ url: '/reports/online-payments', params }),
+      transformResponse: (response) => ({ ...response.data, meta: response.meta }),
+      providesTags: ['Payments'],
+    }),
+    portalOnline: build.query({
+      query: () => ({ url: '/portal/online' }),
+      transformResponse: unwrap,
+      providesTags: ['Gateway'],
+    }),
+    portalChildren: build.query({
+      query: () => ({ url: '/portal/children' }),
+      transformResponse: unwrap,
+      providesTags: ['Portal'],
+    }),
+    portalChildFees: build.query({
+      query: (id) => ({ url: `/portal/children/${id}/fees` }),
+      transformResponse: unwrap,
+      providesTags: ['Portal'],
+    }),
+    portalChildPayments: build.query({
+      query: (id) => ({ url: `/portal/children/${id}/payments` }),
+      transformResponse: unwrap,
+      providesTags: ['Portal'],
+    }),
+    createOnlineOrder: build.mutation({
+      query: (body) => ({ url: '/payments/online/orders', method: 'post', data: body }),
+      transformResponse: unwrap,
+    }),
+    verifyOnlinePayment: build.mutation({
+      query: (body) => ({ url: '/payments/online/verify', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Portal'],
+    }),
+    onlineIntent: build.query({
+      query: (id) => ({ url: `/payments/online/intents/${id}` }),
+      transformResponse: unwrap,
+    }),
     paymentsReport: build.query({
       query: (params) => ({ url: '/reports/payments', params }),
       transformResponse: (response) => ({ items: response.data, meta: response.meta }),
@@ -563,4 +635,20 @@ export const {
   useDefaultersReportQuery,
   useItemsSoldReportQuery,
   useConcessionsReportQuery,
+  useGatewayStatusQuery,
+  useConnectGatewayMutation,
+  useDisconnectGatewayMutation,
+  useSetOnlinePaymentsMutation,
+  useLazyGatewayOauthUrlQuery,
+  useReconcileGatewayMutation,
+  useRefundPaymentMutation,
+  useOnlinePaymentsReportQuery,
+  usePortalOnlineQuery,
+  usePortalChildrenQuery,
+  usePortalChildFeesQuery,
+  usePortalChildPaymentsQuery,
+  useCreateOnlineOrderMutation,
+  useVerifyOnlinePaymentMutation,
+  useOnlineIntentQuery,
+  useLazyOnlineIntentQuery,
 } = erpApi;

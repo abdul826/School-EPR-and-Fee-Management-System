@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { AcademicSetupPanel } from './AcademicSetupPanel';
 import { FeePoliciesPanel } from './fees/FeePoliciesPanel';
 import { PaymentSettingsPanel } from './fees/PaymentSettingsPanel';
+import { PaymentGatewayPanel } from './fees/PaymentGatewayPanel';
 
 const text = (max) => z.string().max(max, `Use at most ${max} characters`);
 
@@ -289,16 +290,20 @@ const TABS = [
   { key: 'academic', label: 'Academic setup' },
   { key: 'fees', label: 'Fee policies' },
   { key: 'payments', label: 'Payments' },
+  { key: 'gateway', label: 'Payment Gateway', superOnly: true },
 ];
 
 export function SettingsPage() {
   const [params, setParams] = useSearchParams();
-  const tab = TABS.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'branding';
+  const user = useSelector(selectUser);
+  // Connecting a payment gateway is for the School Super Admin only.
+  const tabs = TABS.filter((t) => !t.superOnly || user?.role === 'SCHOOL_SUPER_ADMIN');
+  const tab = tabs.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'branding';
   return (
     <section aria-labelledby="page-title" className="space-y-6">
       <PageHeader title="Settings" description="School branding, public website, academic setup, fee policies and payments. Grading and integrations arrive with their modules." />
       <div role="tablist" aria-label="Settings sections" className="flex gap-1 rounded-lg bg-muted p-1 sm:w-fit">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.key}
             role="tab"
@@ -310,7 +315,7 @@ export function SettingsPage() {
           </button>
         ))}
       </div>
-      {tab === 'branding' ? <BrandingSettings /> : tab === 'academic' ? <AcademicSetupPanel /> : tab === 'payments' ? <PaymentSettingsPanel /> : <FeePoliciesPanel />}
+      {tab === 'branding' ? <BrandingSettings /> : tab === 'academic' ? <AcademicSetupPanel /> : tab === 'payments' ? <PaymentSettingsPanel /> : tab === 'gateway' ? <PaymentGatewayPanel /> : <FeePoliciesPanel />}
     </section>
   );
 }

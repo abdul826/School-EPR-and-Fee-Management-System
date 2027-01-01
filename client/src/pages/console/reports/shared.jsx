@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { formatINR } from '@/lib/format';
 
-export const MODE_LABELS = { CASH: 'Cash', UPI: 'UPI', CHEQUE: 'Cheque', CREDIT: 'Advance credit' };
+export const MODE_LABELS = { CASH: 'Cash', UPI: 'UPI', CHEQUE: 'Cheque', CREDIT: 'Advance credit', RAZORPAY: 'Online (Razorpay)' };
 
 /** Drops empty filters so they are not sent to the server. */
 export const clean = (filters) => Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== '' && v != null));
