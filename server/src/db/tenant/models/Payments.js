@@ -157,7 +157,24 @@ paymentIntentSchema.index({ razorpayOrderId: 1 }, { unique: true });
 paymentIntentSchema.index({ studentId: 1, status: 1, createdAt: -1 });
 paymentIntentSchema.index({ status: 1, createdAt: 1 });
 
+/** Every gateway webhook event is processed once: a repeat of the same event id only gets the stored answer. */
+export const webhookEventSchema = new mongoose.Schema(
+  {
+    provider: { type: String, default: 'RAZORPAY' },
+    eventId: { type: String, required: true },
+    type: { type: String, required: true },
+    payloadHash: String,
+    processedAt: Date,
+    result: String,
+  },
+  { timestamps: true, collection: 'webhook_events' }
+);
+
+webhookEventSchema.index({ provider: 1, eventId: 1 }, { unique: true });
+webhookEventSchema.index({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 90 });
+
 registerTenantModel('Payment', paymentSchema);
+registerTenantModel('WebhookEvent', webhookEventSchema);
 registerTenantModel('PaymentIntent', paymentIntentSchema);
 registerTenantModel('Receipt', receiptSchema);
 registerTenantModel('CreditLedger', creditLedgerSchema);

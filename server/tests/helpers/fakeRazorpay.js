@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 
 /** A small stand-in for the Razorpay REST API, so the real HTTP client code is exercised in tests. */
 export async function startFakeRazorpay() {
-  const state = { keys: new Map(), tokens: new Set(), orders: new Map(), payments: new Map(), refunds: new Map(), refundByKey: new Map(), requests: [], seq: 0, oauthAccountId: 'acc_OauthTest01', oauthLive: false, failRefunds: false };
+  const state = { keys: new Map(), tokens: new Set(), orders: new Map(), payments: new Map(), refunds: new Map(), refundByKey: new Map(), requests: [], seq: 0, oauthAccountId: 'acc_OauthTest01', oauthLive: false, failRefunds: false, failFetchPayment: false };
   const id = (prefix) => `${prefix}${String((state.seq += 1)).padStart(6, '0')}${Math.random().toString(36).slice(2, 6)}`;
 
   const authorized = (header = '') => {
@@ -47,6 +47,7 @@ export async function startFakeRazorpay() {
         return send(200, order);
       }
       if (resource === 'orders' && rid && action === 'payments') return send(200, { entity: 'collection', items: [...state.payments.values()].filter((p) => p.order_id === rid) });
+      if (resource === 'payments' && rid && !action && state.failFetchPayment) return send(500, { error: { description: 'Gateway is having a problem' } });
       if (resource === 'payments' && rid && !action) return state.payments.has(rid) ? send(200, state.payments.get(rid)) : send(404, { error: { description: 'The id provided does not exist' } });
       if (resource === 'payments' && rid && action === 'capture') {
         const p = state.payments.get(rid);

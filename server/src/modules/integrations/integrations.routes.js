@@ -3,6 +3,7 @@ import { requestMeta } from '../../lib/audit.js';
 import { csrfProtection } from '../../auth/csrf.js';
 import { authenticate, requireRole } from '../../middleware/authenticate.js';
 import * as gateway from './gateway.service.js';
+import { handleRazorpayWebhook } from './webhooks.service.js';
 
 /** Payment gateway connection: only the School Super Admin (roles matrix). Secrets are never returned. */
 export function integrationRoutes(ctx) {
@@ -41,6 +42,16 @@ export function razorpayOAuthCallbackRoutes(ctx) {
       if (origin) return back(origin, `error=${encodeURIComponent(err.code ?? 'GATEWAY_ERROR')}`);
       next(err);
     }
+  });
+  return router;
+}
+
+/** Razorpay webhooks (FR-047): signature over the raw body, school found from the account id, each event processed once. */
+export function webhookRoutes(ctx) {
+  const router = Router();
+  router.post('/razorpay', async (req, res) => {
+    const result = await handleRazorpayWebhook(ctx, { rawBody: req.rawBody, payload: req.body, signature: req.get('x-razorpay-signature'), eventId: req.get('x-razorpay-event-id'), meta: requestMeta(req) });
+    res.json({ success: true, data: result });
   });
   return router;
 }
