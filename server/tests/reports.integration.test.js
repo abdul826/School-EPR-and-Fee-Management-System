@@ -142,6 +142,13 @@ describe('items sold', () => {
     expect(res.body.data.totals).toEqual({ count: 3, billedPaise: 95000, collectedPaise: 0 });
     expect((await get('items-sold?dateFrom=2001-01-01&dateTo=2001-12-31')).body.data.items).toEqual([]);
   });
+
+  it('does not count a late fee added at payment time as money collected for the item', async () => {
+    const tie = await A.tenant.models.FeeInvoice.findOne({ studentId: students.asha.id, kind: 'EXTRA', isLive: true }).lean();
+    await A.tenant.models.FeeInvoice.collection.updateOne({ _id: tie._id }, { $push: { lines: { headName: 'Late fee', type: 'LATE_FEE', amountPaise: 5000 } }, $set: { paidPaise: 40000, balancePaise: 0, status: 'PAID' } });
+    const item = (await get('items-sold')).body.data.items.find((i) => i.item.toLowerCase() === 'tie');
+    expect(item).toMatchObject({ count: 2, billedPaise: 70000, collectedPaise: 35000, duePaise: 35000 });
+  });
 });
 
 describe('detailed concessions', () => {

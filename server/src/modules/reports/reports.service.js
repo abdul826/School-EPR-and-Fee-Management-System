@@ -61,6 +61,13 @@ async function paymentsPipeline(tenant, f) {
     const rx = new RegExp(escapeRegex(f.search), 'i');
     pipeline.push({ $match: { $or: [{ receiptNo: rx }, { 's.admissionNo': rx }, { 's.firstName': rx }, { 's.lastName': rx }, { $expr: { $regexMatch: { input: { $concat: ['$s.firstName', ' ', { $ifNull: ['$s.lastName', ''] }] }, regex: rx.source, options: 'i' } } }] } });
   }
+  // Keep only what a row needs: a 5000-row PDF must stay far below the 16 MB limit of one $facet document.
+  pipeline.push({
+    $project: {
+      receiptId: 1, receiptNo: 1, receiptSerial: 1, paymentDate: 1, studentId: 1, method: 1, status: 1, amountPaise: 1, creditUsedPaise: 1, utr: 1, 'cheque.number': 1, collectedByName: 1,
+      's.firstName': 1, 's.lastName': 1, 's.admissionNo': 1, 'e.classId': 1, 'e.sectionId': 1,
+    },
+  });
   return { pipeline, year };
 }
 
@@ -214,9 +221,18 @@ export async function itemsSoldReport(tenant, query) {
   if (f.dateFrom || f.dateTo) match.createdAt = { ...(f.dateFrom ? { $gte: new Date(`${f.dateFrom}T00:00:00+05:30`) } : {}), ...(f.dateTo ? { $lte: new Date(`${f.dateTo}T23:59:59.999+05:30`) } : {}) };
   const rows = await tenant.models.FeeInvoice.aggregate([
     { $match: match },
-    { $unwind: '$lines' },
-    { $match: { 'lines.type': 'EXTRA' } },
-    { $group: { _id: { $toLower: '$lines.headName' }, item: { $first: '$lines.headName' }, count: { $sum: 1 }, billedPaise: { $sum: '$lines.amountPaise' }, collectedPaise: { $sum: '$paidPaise' }, concessionPaise: { $sum: '$concessionPaise' } } },
+    // One row per bill: what the item cost, and what was paid towards it (a late fee added at payment time is not part of the item).
+    {
+      $project: {
+        item: { $arrayElemAt: [{ $map: { input: { $filter: { input: '$lines', cond: { $eq: ['$$this.type', 'EXTRA'] } } }, in: '$$this.headName' } }, 0] },
+        billedPaise: { $sum: { $map: { input: { $filter: { input: '$lines', cond: { $eq: ['$$this.type', 'EXTRA'] } } }, in: '$$this.amountPaise' } } },
+        lateFeePaise: { $sum: { $map: { input: { $filter: { input: '$lines', cond: { $eq: ['$$this.type', 'LATE_FEE'] } } }, in: '$$this.amountPaise' } } },
+        paidPaise: 1,
+        concessionPaise: 1,
+      },
+    },
+    { $match: { item: { $ne: null } } },
+    { $group: { _id: { $toLower: '$item' }, item: { $first: '$item' }, count: { $sum: 1 }, billedPaise: { $sum: '$billedPaise' }, collectedPaise: { $sum: { $max: [0, { $subtract: ['$paidPaise', '$lateFeePaise'] }] } }, concessionPaise: { $sum: '$concessionPaise' } } },
     { $sort: { billedPaise: -1, item: 1 } },
   ]);
   const items = rows.map((r) => ({ item: r.item, count: r.count, billedPaise: r.billedPaise, concessionPaise: r.concessionPaise, collectedPaise: r.collectedPaise, duePaise: r.billedPaise - r.concessionPaise - r.collectedPaise }));

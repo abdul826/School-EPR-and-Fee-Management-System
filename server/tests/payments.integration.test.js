@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { createTestContext } from './helpers/testContext.js';
 import { setupSchool, studentInput } from './helpers/school.js';
@@ -184,6 +185,29 @@ describe('two payments at once', () => {
     const results = await Promise.all([pay(body, { idem }), pay(body, { idem })]);
     expect(results.every((r) => [200, 201, 409].includes(r.status))).toBe(true);
     expect(await A.tenant.models.Payment.countDocuments({ studentId: students.late.id })).toBe(before + 1);
+  });
+
+  it('keeps the finished response with the key in the same transaction as the money, so a later failure cannot allow a second payment', async () => {
+    const idem = key();
+    const res = await pay({ studentId: students.late.id, amountPaise: 1000, upTo: '2026-06' }, { idem });
+    expect(res.status).toBe(201);
+    const stored = await A.tenant.models.IdempotencyKey.findOne({ key: idem }).lean();
+    expect(stored).toMatchObject({ status: 'DONE', response: { receiptId: res.body.data.receiptId, payment: { id: res.body.data.payment.id } } });
+  });
+});
+
+describe('students created before the advance-credit wallet existed', () => {
+  it('can overpay (credit added) and void it, although their wallet field is missing', async () => {
+    const { Student } = A.tenant.models;
+    await Student.collection.updateOne({ _id: new mongoose.Types.ObjectId(students.ontime.id) }, { $unset: { creditBalancePaise: '' } });
+    expect((await Student.collection.findOne({ _id: new mongoose.Types.ObjectId(students.ontime.id) })).creditBalancePaise).toBeUndefined();
+    const res = await pay({ studentId: students.ontime.id, amountPaise: 50000, upTo: '2026-06' });
+    expect(res.status).toBe(201);
+    const added = res.body.data.payment.creditAddedPaise;
+    expect(added).toBeGreaterThan(0);
+    expect(await wallet('ontime')).toBe(added);
+    expect((await A.admin.post(`/api/v1/payments/${res.body.data.payment.id}/void`, { reason: 'Testing old student' })).status).toBe(200);
+    expect(await wallet('ontime')).toBe(0);
   });
 });
 

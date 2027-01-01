@@ -372,3 +372,13 @@ Note: one full server run timed out two suites because the laptop slept (test cl
 |---|---|---|
 | `client/src/reports.test.jsx` — payments report with totals by mode, VOID badge and filters sent to the server (mode, receipt range, search); end date before start date is refused without calling the server and the PDF link carries the same filters; defaulters class by class with late fee, month and class filters; items sold with collected / due; Detailed Concessions with bill, reason, approver and "Include reversed" | 5 | ✅ |
 | **Totals** | **362 server + 119 client** | client full run, lint and production build passed; full server run at M5.7 |
+## 2027-01-01 — Milestone M5.7 (Phase 5 verification)
+
+| Check | Result |
+|---|---|
+| Authz matrix `server/tests/authz-matrix.integration.test.js`: 20 Phase 5 routes × 9 callers (anonymous, password change pending, super admin, admin, teacher, parent, student, other school, platform token); found that the payments list answered 200 for an unknown student — now 404 | ✅ 20 |
+| Outdated M5.1 test (advance credit is settled automatically after generation since M5.2) corrected | ✅ |
+| Mutation checks (code broken on purpose): idempotent replay removed, key re-use with another body allowed, FIFO reversed, void newest-first check removed, void with used credit allowed, bill version guard removed, reports open to any role, payments / receipts open to any role → all **caught**; wallet optimistic lock removed → survived (extra protection on top of the bill guards) | 8 of 9 caught |
+| Independent code review (`git diff main...phase-5/collection`): 5 findings fixed with tests — wallet guard on students created before Phase 5 (409 on overpayment / void), idempotency key released after commit (now stored inside the money transaction), Items sold counted late fees as collected, collection PDF aggregation too large, default cash ignored advance credit. Reverting the wallet fix fails the new test | ✅ |
+| Browser check on demo-school: Settings → Payments saved, Collect Fee search, ₹1,400 cash (May bill + frozen late fee) → receipt RCP-00001 and printable Half-A4 page with QR | ✅ |
+| **Totals** | **385 server + 120 client**, lint clean, production build passed |

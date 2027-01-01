@@ -47,6 +47,13 @@ export function planAllocation({ invoices, cashPaise, creditPaise, lateFeePolicy
 
 const hashOf = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
+/** Students created before Phase 5 have no wallet field yet; a missing field counts as 0 in the optimistic-lock filter. */
+const walletGuard = (balance) => (balance === 0 ? { $in: [0, null] } : balance);
+
+/** Stores the finished response (inside the money transaction) so a failure after the commit can never release the key and allow a second payment. */
+const markDone = (tenant, key, scope, response, session) =>
+  tenant.models.IdempotencyKey.updateOne({ key, scope }, { $set: { status: 'DONE', response: JSON.parse(JSON.stringify(response)) } }, session ? { session } : {});
+
 async function claimKey(tenant, key, scope, requestHash) {
   const { IdempotencyKey } = tenant.models;
   try {
@@ -170,7 +177,7 @@ export async function settleInTransaction(tenant, session, { payment, plan, stud
   const walletChange = plan.creditAddedPaise - plan.creditUsedPaise;
   const before = student.creditBalancePaise ?? 0;
   if (walletChange !== 0) {
-    const moved = await Student.updateOne({ _id: student._id, creditBalancePaise: before }, { $inc: { creditBalancePaise: walletChange } }, { session });
+    const moved = await Student.updateOne({ _id: student._id, creditBalancePaise: walletGuard(before) }, { $inc: { creditBalancePaise: walletChange } }, { session });
     if (moved.modifiedCount !== 1) throw Errors.conflict('The advance credit of this student changed at the same moment. Please try again.');
   }
   let balance = before;
@@ -251,8 +258,10 @@ export async function collectPayment(ctx, tenant, actor, input, idempotencyKey, 
 
     if (data.method === 'CHEQUE') {
       const payment = await tenant.models.Payment.create(newPayment(data, actor, year, { status: 'PENDING_CLEARANCE', idempotencyKey }));
+      const response = { payment: paymentView(payment.toObject()) };
+      await markDone(tenant, idempotencyKey, 'payments.collect', response);
       await auditTenant(tenant, meta, { action: 'CHEQUE_RECORDED', actorId: actor.userId, actorRole: actor.role, entityType: 'Payment', entityId: payment._id, metadata: { studentId: String(student._id), amountPaise: data.amountPaise, cheque: data.cheque?.number } });
-      return { payment: paymentView(payment.toObject()) };
+      return response;
     }
 
     const open = await openInvoices(tenant, student._id);
@@ -261,7 +270,10 @@ export async function collectPayment(ctx, tenant, actor, input, idempotencyKey, 
     const result = await withTransaction(ctx, async (session) => {
       const [payment] = await tenant.models.Payment.create([newPayment(data, actor, year, { status: 'SUCCESS', idempotencyKey })], { session });
       const settled = await settleInTransaction(tenant, session, { payment: payment.toObject(), plan, student, year, studentContext, actor, open, policies });
-      return { paymentId: payment._id, ...settled };
+      const saved = await tenant.models.Payment.findById(payment._id).session(session).lean();
+      const response = { payment: paymentView(saved), receiptId: String(saved.receiptId), balanceDuePaise: settled.outstandingAfter };
+      await markDone(tenant, idempotencyKey, 'payments.collect', response, session);
+      return { paymentId: payment._id, response, ...settled };
     });
     await auditTenant(tenant, meta, {
       action: 'PAYMENT_COLLECTED',
@@ -271,8 +283,7 @@ export async function collectPayment(ctx, tenant, actor, input, idempotencyKey, 
       entityId: result.paymentId,
       metadata: { studentId: String(student._id), method: data.method, amountPaise: data.amountPaise, receiptNo: result.receiptNo, applied: plan.totalApplied, creditAddedPaise: plan.creditAddedPaise, creditUsedPaise: plan.creditUsedPaise, paymentDate: data.paymentDate },
     });
-    const saved = await tenant.models.Payment.findById(result.paymentId).lean();
-    return { payment: paymentView(saved), receiptId: String(saved.receiptId), balanceDuePaise: result.outstandingAfter };
+    return result.response;
   });
 }
 
@@ -340,7 +351,7 @@ export async function voidPayment(ctx, tenant, actor, id, input, meta) {
     if (before < payment.creditAddedPaise) throw new AppError(409, 'VOID_BLOCKED', 'The advance credit from this payment has already been used. Void the payments that used it first.');
     const delta = payment.creditUsedPaise - payment.creditAddedPaise;
     if (delta !== 0) {
-      const moved = await Student.updateOne({ _id: payment.studentId, creditBalancePaise: before }, { $inc: { creditBalancePaise: delta } }, { session });
+      const moved = await Student.updateOne({ _id: payment.studentId, creditBalancePaise: walletGuard(before) }, { $inc: { creditBalancePaise: delta } }, { session });
       if (moved.modifiedCount !== 1) throw Errors.conflict('The advance credit changed at the same moment. Please try again.');
     }
     let balance = before;

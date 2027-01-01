@@ -113,6 +113,15 @@ describe('Collect Fee page', () => {
     expect(headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it('asks only for the cash that is still needed after the advance credit', async () => {
+    renderApp('/console/collect-fee', { ...studentApi, 'GET /fees/students/:id/ledger': () => ok({ ...ledger, creditBalancePaise: 100000 }) });
+    const user = userEvent.setup();
+    await openStudent(user);
+    await user.click(await screen.findByRole('button', { name: 'Collect payment' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText(/Amount/)).toHaveValue('3218');
+  });
+
   it('keeps the same key when a failed request is retried unchanged', async () => {
     let attempts = 0;
     renderApp('/console/collect-fee', {

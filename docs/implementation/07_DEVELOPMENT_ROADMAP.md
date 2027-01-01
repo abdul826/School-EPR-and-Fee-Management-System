@@ -61,6 +61,7 @@ Milestone status values: Planned · In Progress · Implemented · Tested · Comp
 - **Backend:** collect (Cash/UPI/Cheque) with FIFO + credit ledger + idempotency + transactions, cheque clear/bounce, void, receipts (Half-A4 PDFKit + signed QR), UPI QR from tenant VPA, payment reports, defaulters, concessions report.
 - **Frontend:** Collect Fee (IMG-05/06/07), receipt page (IMG-08, part8), Reports, Defaulters, Detailed Concessions.
 - **Tests:** FIFO, credit add/use/reverse, void consistency, idempotent replay, concurrent double-submit.
+- **Status: Completed 2027-01-01** (M5.1–M5.7, branch `phase-5/collection`; 385 server + 120 client tests; see `development_progress.md` and ADR-031).
 
 ## Phase 6 — Razorpay TEST MODE (school-owned merchants)
 - **Backend:** gateway link (OAuth test client or dev test keys), encrypted storage, order creation (server amount), verify, webhook (raw body HMAC, event dedupe, tenant via `account_id`), reconciliation job (BullMQ), refunds, merchant-specific reports, `RAZORPAY_ALLOW_LIVE=false` hard guard.

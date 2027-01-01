@@ -67,7 +67,9 @@ function UpiQr({ studentId, amountPaise }) {
 /** Collect Payment (IMG-06/07): amount, mode, UTR, note, backdating; FIFO and advance credit are explained, the result is a receipt. */
 export function CollectPaymentDialog({ student, ledger, defaultAmountPaise, upTo, onClose }) {
   const [collect, { isLoading }] = useCollectPaymentMutation();
-  const [form, setForm] = useState({ amount: defaultAmountPaise ? String(defaultAmountPaise / 100) : '', method: 'CASH', utr: '', note: '', paymentDate: today(), chequeNumber: '', bank: '', chequeDate: '' });
+  // Advance credit is used first, so only the rest needs to be asked as cash.
+  const defaultCash = Math.max(0, (defaultAmountPaise ?? 0) - (ledger.creditBalancePaise ?? 0));
+  const [form, setForm] = useState({ amount: defaultCash ? String(defaultCash / 100) : '', method: 'CASH', utr: '', note: '', paymentDate: today(), chequeNumber: '', bank: '', chequeDate: '' });
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
   const attempt = useRef({ body: null, key: null });

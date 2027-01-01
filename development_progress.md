@@ -73,7 +73,7 @@ Milestones (2026-12-31): M4.1 fee heads + fee policies · M4.2 fee structures (e
 
 Phase 3 was merged to `main` via PR #2 (`a8f301a`); Phase 4 via PR #3 (`234c571`).
 
-## Phase 5 — Manual collection, receipts, reports — **In Progress** (branch `phase-5/collection`)
+## Phase 5 — Manual collection, receipts, reports — **Completed** (branch `phase-5/collection`, awaiting push / PR approval)
 Milestones (planned 2027-01-01): M5.1 payment engine (cash / UPI, FIFO, credit wallet, idempotency, late fee frozen, receipts) · M5.2 void, cheque clear / bounce, credit settlement on generation · M5.3 receipt PDF (Half-A4) + signed QR verification + UPI QR · M5.4 reports (payments, collection PDF, items sold, defaulters, detailed concessions) · M5.5 client Collect Fee + receipt page · M5.6 client Reports · M5.7 verification.
 
 | Milestone | Status | Notes |
@@ -84,7 +84,7 @@ Milestones (planned 2027-01-01): M5.1 payment engine (cash / UPI, FIFO, credit w
 | M5.4 Reports: payments (filters, receipt range, serial / date sort, search, totals by mode) + collection PDF, defaulters (class-wise, late fee, PDF), items sold, detailed concessions | Completed | 362 server tests |
 | M5.5 Client Collect Fee (search by student / parent / class, dues up to a month, Pay this month, Cash / UPI QR / Cheque, backdating, idempotent submit), payments list with Void and cheque clear / bounce, printable Half-A4 receipt, public QR verify page, Settings → Payments | Completed | 114 client tests |
 | M5.6 Client Reports (Payments with filters, receipt range, void badge, PDF; Defaulters with PDF; Items sold) and Detailed Concessions page | Completed | 119 client tests |
-| M5.7 Phase 5 verification | Planned | |
+| M5.7 Phase 5 verification: authz matrix for payments / receipts / reports (9 callers), 8 of 9 mutation checks caught (the survivor is a defence-in-depth wallet lock), independent code review (5 findings, all fixed, ADR-031), browser check on demo-school | Completed | 385 server + 120 client tests |
 
 ## Phase 6–9 — Planned
 See roadmap. Phase 10 (AWS deployment) — Deferred.
@@ -112,7 +112,7 @@ All 12 decisions recorded (roadmap §"Business Decisions", PRD §4, ADR-016…02
 - Work happens on feature branches; merges to `main` go through a GitHub pull request after owner review.
 - Dashboard shows only admission figures; student KPIs on the dashboard and fee KPIs arrive with Phases 4–5.
 - Student/staff photos are not uploaded yet (needs secure file storage); ID cards show initials in the photo box.
-- Fees: collecting payments, receipts, advance credit and reports are Phase 5; a student's Fees section (bills, extra charge, write-off, regenerate) lives in the student drawer until Collect Fee exists. Optional fee heads other than Transport need a per-student opt-in (not built). Late fee is computed on read and frozen at collection in Phase 5.
+- Fees: Collect Fee, receipts, advance credit and reports are built (Phase 5); online payment (Razorpay), WhatsApp receipts and the parent portal fee view come in Phase 6+. Optional fee heads other than Transport need a per-student opt-in (not built). Late fee is computed on read and frozen at collection in Phase 5.
 - Teacher portal shows only "My class" (class teacher's students + Report to office); the full portal is Phase 7.
 - No self-service *forgot password* (staff reset via Office Logins; owner via platform support). Email/SMS reset needs a messaging provider (Phase 8).
 - Logo is a https URL; file upload arrives with secure file storage.

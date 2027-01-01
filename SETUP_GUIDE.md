@@ -1,7 +1,7 @@
 # SETUP_GUIDE — Project apne laptop par clone karke chalane ka step-by-step guide
 
 > Ye guide **beginner ke liye** hai. Har phase ke baad is file ko update kiya jaata hai (neeche "Kya-kya chalta hai" aur "Version history" dekho).
-> Last updated: **Phase 5 start (2027-01-01)** · Code version: `main` after Phase 4.
+> Last updated: **Phase 5 complete (2027-01-01)** · Code version: branch `phase-5/collection` (main ke saath merge hone tak).
 
 Ek baat pehle samajh lo: GitHub par sirf **code** jaata hai. Demo school, students, bills jaisa **data** us laptop ke Docker mein rehta hai jis par banaya gaya. Naye laptop par database **khaali** hoga (Part D mein nayi school banti hai).
 
@@ -80,7 +80,7 @@ Dono containers (`school-erp-mongo`, `school-erp-redis`) `Up ... (healthy)` dikh
    ```
 4. Save (Ctrl+S). Baaki lines waisi hi rehne do.
 
-> Optional (Phase 5 se): school ka UPI ID **Settings** se school ke andar set hota hai, `.env` mein nahi.
+> Optional (Phase 5 se): school ka UPI ID **Settings → Payments** mein set hota hai (console mein login karke), `.env` mein nahi. UPI ID ke bina Collect Fee mein QR nahi dikhta, baaki sab chalta hai.
 
 ---
 
@@ -182,7 +182,7 @@ Address mein **school ka slug + `.localhost`** zaroori hai (sirf `localhost:5173
 | 2 | Login (email/mobile), forced password change, Office Logins, public website + Apply for Admission, Admissions queue, Platform console |
 | 3 | Academic setup, Teachers/Staff, Transport, Students (import/export, promote + Undo Services, Mark Left/TC, Bonafide, Recycle Bin, ID cards, parent/teacher logins) |
 | 4 | Fee Setup, Fee policies, Fee Generation (+Undo), student Fees section (extra charge, write-off, regenerate) |
-| 5 | *(ban raha hai)* Collect Fee (Cash / UPI QR / Cheque), receipts (Half-A4 + QR verify), Void, Advance Credit, Settings → Payments (UPI ID), Reports (payments + PDF, defaulters, items sold), Detailed Concessions |
+| 5 | Collect Fee (Cash / UPI QR / Cheque), receipts (Half-A4 + QR verify), Void, Advance Credit, Settings → Payments (UPI ID), Reports (payments + PDF, defaulters, items sold), Detailed Concessions |
 | 6–9 | Planned: Razorpay test mode, attendance/exams/timetable, analytics/WhatsApp, backup/PWA |
 
 ## Version history
@@ -190,3 +190,4 @@ Address mein **school ka slug + `.localhost`** zaroori hai (sirf `localhost:5173
 | Date | Phase | Badlav |
 |---|---|---|
 | 2027-01-01 | 5 start | Pehla version: clone + setup + run guide; `tenant:sync-indexes` step add kiya |
+| 2027-01-01 | 5 complete | Collect Fee, receipts, reports add hue; purane clone par `git pull` ke baad `npm install` aur `npm run tenant:sync-indexes -w server` chalao (naye collections ke indexes); UPI ID ke liye Settings → Payments |
