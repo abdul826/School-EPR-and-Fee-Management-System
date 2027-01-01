@@ -82,12 +82,12 @@ describe('Staff Console shell', () => {
 
   it('marks the current page active and shows an honest placeholder', async () => {
     mockServer();
-    renderApp('/console/collect-fee');
+    renderApp('/console/analytics');
 
-    expect(await screen.findByRole('heading', { name: 'Collect Fee', level: 1 })).toBeInTheDocument();
-    expect(screen.getByText(/planned for Phase 5/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Analytics', level: 1 })).toBeInTheDocument();
+    expect(screen.getByText(/planned for Phase 8/)).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Main menu' });
-    expect(within(nav).getByRole('link', { name: 'Collect Fee' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: 'Analytics' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('opens a contextual Help drawer for the current page without React ref warnings', async () => {

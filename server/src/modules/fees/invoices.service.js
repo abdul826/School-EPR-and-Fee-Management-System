@@ -42,6 +42,7 @@ export function invoiceView(i, { student, className, sectionName, lateFee, conce
     status: i.status,
     // Bill lock (FR-021): a bill with a payment cannot be edited until the payment is voided.
     locked: i.paidPaise > 0,
+    lateFeeFrozen: Boolean(i.lateFeeFrozen),
     lateFee: lateFee ?? { daysLate: 0, lateFeePaise: 0 },
     note: i.note ?? null,
     cancelReason: i.cancelReason ?? null,
@@ -51,7 +52,7 @@ export function invoiceView(i, { student, className, sectionName, lateFee, conce
 
 /** Late fee accrued today on the invoice's open balance, under the school's current late-fee policy. */
 export const lateFeeOf = (invoice, policies, asOf = todayIST()) =>
-  invoice.status === 'CANCELLED' ? { daysLate: 0, lateFeePaise: 0 } : computeLateFee({ policy: policies.lateFee, dueDate: invoice.dueDate, balancePaise: invoice.balancePaise, asOf });
+  invoice.status === 'CANCELLED' || invoice.lateFeeFrozen ? { daysLate: 0, lateFeePaise: 0 } : computeLateFee({ policy: policies.lateFee, dueDate: invoice.dueDate, balancePaise: invoice.balancePaise, asOf });
 
 export async function listInvoices(tenant, query) {
   const f = parseWith(listSchema, query);
@@ -153,9 +154,10 @@ export async function getStudentLedger(tenant, studentId, query) {
       paidPaise: total(upToItems, 'paidPaise'),
       balancePaise: total(upToItems, 'balancePaise'),
       lateFeePaise: upToItems.reduce((s, i) => s + i.lateFee.lateFeePaise, 0),
+      // What a payment would settle today: balance plus late fee, up to the chosen month.
+      payablePaise: total(upToItems, 'balancePaise') + upToItems.reduce((s, i) => s + i.lateFee.lateFeePaise, 0),
       outstandingPaise: total(items, 'balancePaise'),
     },
-    // The advance-credit wallet arrives with payments (Phase 5).
-    creditBalancePaise: 0,
+    creditBalancePaise: student.creditBalancePaise ?? 0,
   };
 }

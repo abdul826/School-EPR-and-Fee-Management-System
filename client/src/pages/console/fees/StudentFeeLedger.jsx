@@ -21,7 +21,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 const errorText = (err) => err.details?.[0]?.message ?? err.message ?? 'Something went wrong';
 const STATUS = { UNPAID: ['Unpaid', 'danger'], PARTIAL: ['Part paid', 'warning'], PAID: ['Paid', 'success'] };
 
-function ActionDialog({ title, description, onClose, onSubmit, submitLabel, disabled, destructive, children, wide }) {
+export function ActionDialog({ title, description, onClose, onSubmit, submitLabel, disabled, destructive, children, wide }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   return (
@@ -61,7 +61,7 @@ function ActionDialog({ title, description, onClose, onSubmit, submitLabel, disa
   );
 }
 
-function AddChargeDialog({ student, onClose }) {
+export function AddChargeDialog({ student, onClose }) {
   const [add] = useAddExtraChargeMutation();
   const { data: heads = [] } = useFeeHeadsQuery();
   const [form, setForm] = useState({ description: '', amount: '', feeHeadId: '', note: '' });
@@ -100,7 +100,7 @@ function AddChargeDialog({ student, onClose }) {
   );
 }
 
-function RegenerateDialog({ student, ledger, onClose }) {
+export function RegenerateDialog({ student, ledger, onClose }) {
   const [regenerate] = useRegenerateStudentMutation();
   const { data: years = [] } = useAcademicYearsQuery();
   const { data: heads = [] } = useFeeHeadsQuery();
@@ -204,7 +204,7 @@ function PreviewButton({ body, regenerate, onResult }) {
   );
 }
 
-function ConcessionDialog({ invoice, onClose }) {
+export function ConcessionDialog({ invoice, onClose }) {
   const [add] = useAddConcessionMutation();
   const [form, setForm] = useState({ type: 'WRITE_OFF', mode: 'WHOLE', amount: '', percent: '', reason: '' });
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
@@ -260,7 +260,7 @@ function ConcessionDialog({ invoice, onClose }) {
   );
 }
 
-function ReasonDialog({ title, description, submitLabel, onClose, onSubmit }) {
+export function ReasonDialog({ title, description, submitLabel, onClose, onSubmit }) {
   const [reason, setReason] = useState('');
   return (
     <ActionDialog title={title} description={description} onClose={onClose} submitLabel={submitLabel} destructive disabled={reason.trim().length < 3} onSubmit={() => onSubmit(reason.trim())}>
@@ -271,7 +271,7 @@ function ReasonDialog({ title, description, submitLabel, onClose, onSubmit }) {
   );
 }
 
-function Bill({ bill, onAction }) {
+export function Bill({ bill, onAction, onPay }) {
   const [label, tone] = STATUS[bill.status] ?? ['—', 'neutral'];
   const handMade = bill.concessions.filter((c) => c.type !== 'NEW_ADMISSION');
   return (
@@ -303,6 +303,11 @@ function Bill({ bill, onAction }) {
         </p>
       ))}
       <div className="flex flex-wrap gap-1 pt-1">
+        {onPay && bill.balancePaise > 0 && (
+          <Button size="sm" onClick={() => onPay(bill)} aria-label={`Pay ${bill.kind === 'EXTRA' ? bill.lines[0].headName : formatPeriod(bill.billingPeriod)}`}>
+            Pay this month
+          </Button>
+        )}
         {bill.balancePaise > 0 && (
           <Button variant="outline" size="sm" onClick={() => onAction({ kind: 'concession', bill })} aria-label={`Write off or concession for ${bill.kind === 'EXTRA' ? bill.lines[0].headName : formatPeriod(bill.billingPeriod)}`}>
             <BadgePercent /> Write off / %

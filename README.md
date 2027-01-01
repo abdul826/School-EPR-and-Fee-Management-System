@@ -6,6 +6,8 @@ Multi-school School ERP: **one shared application, one MongoDB database per scho
 - Corrected specifications: [`docs/implementation/`](docs/implementation/)
 - Decisions: [`architecture_decisions.md`](architecture_decisions.md) Â· Progress: [`development_progress.md`](development_progress.md) Â· Tests: [`test_results.md`](test_results.md)
 
+> **New to this project?** Follow the step-by-step [SETUP_GUIDE.md](SETUP_GUIDE.md) (clone, install, run). It is updated after every phase.
+
 ## Local development
 
 Prerequisites: Node â‰¥ 20.19, Docker Desktop.

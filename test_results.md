@@ -335,3 +335,50 @@ Mutation check: disabling the dependent-records check → the blocking test fail
 | **Totals** | **318 server + 104 client** | **all passed** (lint + production build clean) |
 
 Note: one full server run timed out two suites because the laptop slept (test clock jumped ~10 h); both suites passed when re-run.
+## 2027-01-01 — Milestone M5.1 (Payment engine: cash / UPI, FIFO, credit wallet, receipts)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/payments.integration.test.js` — `planAllocation` (oldest dues first, surplus → advance credit, credit used before cash, money conserved for many amounts, late fee of the payment date frozen on first settlement, never twice); collect: `Idempotency-Key` required, validation (zero / negative / fractional amount, bad method, future or impossible date, reference on cash, cheque without details, unknown student); ₹1,500 over ₹1,000 + ₹1,000 bills → April PAID, May PART, numbered receipt `RCP-00001` with frozen snapshot; replay returns the first result (200, `replayed`), different body with the same key → 422; overpayment becomes advance credit and the next bills use it, append-only credit ledger with running balance; cash received = paid on bills + wallet; late fee added as `LATE_FEE` line for a backdated payment, none before due + grace; three simultaneous payments never overpay a bill; double submit with one key processed once; receipts cannot be edited or deleted; payment settings (UPI ID and prefix validated, prefix used on the next receipt); teacher 403, School B isolation | 15 | ✅ |
+| **Totals** | **333 server + 104 client** | **all passed** (lint clean) |
+## 2027-01-01 — Milestone M5.2 (Void, cheque clearance, credit settlement)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/paymentsVoid.integration.test.js` — void needs a reason, restores bills (unlocked again), stamps the receipt VOID, keeps the payment on record, second void 409, audited; the late fee a payment froze onto a bill is removed; payments on the same bill must be voided newest first (`VOID_BLOCKED`); advance credit is taken back, but not if already used; advance credit settles new bills automatically after generation (CREDIT payment + receipt, wallet and ledger updated, dry run does not settle), voiding that settlement restores the credit, ledger keeps REVERSED entries; two simultaneous voids → one wins; cheque: recorded as PENDING_CLEARANCE with no bill change and no receipt, clearing applies it FIFO on the clearance date and issues the receipt, cleared twice / bounced after clearing 409, cleared cheque can be voided, bounce needs a reason and changes nothing, cleared after bounce 409, cheque details required, cash cannot be cleared, future clearance date 400; teacher 403, School B 404 | 9 | ✅ |
+| **Totals** | **342 server + 104 client** | full run at M5.3 |
+## 2027-01-01 — Milestone M5.3 (Receipt PDF, QR verification, UPI QR)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/receipts.integration.test.js` — signed receipt token (changed id / signature / secret / junk rejected); Half-A4 PDF (`/MediaBox [0 0 595.28 419.53]`, `%PDF`, file name = receipt no.) also for a voided receipt, staff only, School B 404; public verification without login returns receipt no., date, amount, mode and school name only (no student name or admission no.), `Cache-Control: no-store`; forged / foreign / junk token 404, other school's host 404; voided receipt shows `valid:false`; UPI link: "not configured" until the school sets its UPI ID, then the exact `upi://pay?pa=…&pn=…&am=1500.50&cu=INR&tn=…`, amount and student validated, teacher 403, School B 404 | 8 | ✅ |
+| **Totals** | **350 server + 104 client** | full run at M5.4 |
+## 2027-01-01 — Milestone M5.4 (Reports: payments, collection PDF, defaulters, items sold, detailed concessions)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/reports.integration.test.js` — payments report: all payments newest first with class / section, money split by mode (cash / UPI / cheque), advance credit used, voided and waiting cheques shown apart; filters (mode, dates, class, status, receipt number range with sort by serial), search by name / admission no. / receipt no., pagination, impossible filters 400; collection report PDF (landscape A4); defaulters: class by class, largest dues first, students who left excluded, narrows by month and class, late fee accrued today added, PDF; items sold: one-off charges grouped by item ignoring case and cancelled bills, date filter; detailed concessions: write-offs and concessions with bill, reason and approver, reversed ones only on request, filters and pagination; teacher 403 on every report, School B sees only its own | 12 | ✅ |
+| **Totals** | **362 server + 104 client** | full run at M5.5 |
+## 2027-01-01 — Milestone M5.5 (Client: Collect Fee, receipt page, verify page, Settings → Payments)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/collectFee.test.jsx` — find a student by parent name and see dues and advance credit; collect cash with an `Idempotency-Key` header (no reference sent for cash); a failed request retried unchanged keeps the same key; cheque needs a cheque number and is recorded as pending; UPI shows a Settings link when no UPI ID is set; payments list with VOIDED badge, void with a reason, clear a pending cheque; printable Half-A4 receipt with breakdown, advance credit line, VOID mark and QR; public verify page shows only receipt facts (no student name) and a clear message for a bad code; Settings → Payments saves UPI ID, payee name and prefix | 10 | ✅ |
+| `client/src/App.test.jsx` — the honest-placeholder test now uses Analytics, since Collect Fee is built | 10 | ✅ |
+| **Totals** | **362 server + 114 client** | client full run, lint and production build passed; full server run at M5.7 |
+## 2027-01-01 — Milestone M5.6 (Client: Reports and Detailed Concessions)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/reports.test.jsx` — payments report with totals by mode, VOID badge and filters sent to the server (mode, receipt range, search); end date before start date is refused without calling the server and the PDF link carries the same filters; defaulters class by class with late fee, month and class filters; items sold with collected / due; Detailed Concessions with bill, reason, approver and "Include reversed" | 5 | ✅ |
+| **Totals** | **362 server + 119 client** | client full run, lint and production build passed; full server run at M5.7 |
+## 2027-01-01 — Milestone M5.7 (Phase 5 verification)
+
+| Check | Result |
+|---|---|
+| Authz matrix `server/tests/authz-matrix.integration.test.js`: 20 Phase 5 routes × 9 callers (anonymous, password change pending, super admin, admin, teacher, parent, student, other school, platform token); found that the payments list answered 200 for an unknown student — now 404 | ✅ 20 |
+| Outdated M5.1 test (advance credit is settled automatically after generation since M5.2) corrected | ✅ |
+| Mutation checks (code broken on purpose): idempotent replay removed, key re-use with another body allowed, FIFO reversed, void newest-first check removed, void with used credit allowed, bill version guard removed, reports open to any role, payments / receipts open to any role → all **caught**; wallet optimistic lock removed → survived (extra protection on top of the bill guards) | 8 of 9 caught |
+| Independent code review (`git diff main...phase-5/collection`): 5 findings fixed with tests — wallet guard on students created before Phase 5 (409 on overpayment / void), idempotency key released after commit (now stored inside the money transaction), Items sold counted late fees as collected, collection PDF aggregation too large, default cash ignored advance credit. Reverting the wallet fix fails the new test | ✅ |
+| Browser check on demo-school: Settings → Payments saved, Collect Fee search, ₹1,400 cash (May bill + frozen late fee) → receipt RCP-00001 and printable Half-A4 page with QR | ✅ |
+| **Totals** | **385 server + 120 client**, lint clean, production build passed |

@@ -10,7 +10,7 @@ const lineSchema = new mongoose.Schema(
   {
     headId: ObjectId,
     headName: { type: String, required: true },
-    type: { type: String, enum: ['REGULAR', 'EXTRA', 'PREV_DUE'], required: true },
+    type: { type: String, enum: ['REGULAR', 'EXTRA', 'PREV_DUE', 'LATE_FEE'], required: true },
     amountPaise: paiseField,
   },
   { _id: false }
@@ -43,6 +43,8 @@ export const feeInvoiceSchema = new mongoose.Schema(
     isLive: { type: Boolean, default: true },
     // True when this bill carries the student's previous dues; a unique index keeps it to one live bill per student.
     hasPrevDue: { type: Boolean, default: false },
+    // The late fee is added to the bill as a LATE_FEE line by the first payment that settles it (frozen, ADR-030).
+    lateFeeFrozen: { type: Boolean, default: false },
     // Write-offs / concessions added by hand and not reversed; such a bill is never regenerated or undone silently.
     manualConcessionCount: { type: Number, default: 0, min: 0 },
     generationBatchId: { type: ObjectId },

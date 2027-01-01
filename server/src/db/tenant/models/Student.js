@@ -37,6 +37,8 @@ export const studentSchema = new mongoose.Schema(
       monthlyFeePaise: { type: Number, min: 0, validate: Number.isSafeInteger },
     },
     previousDuesPaise: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+    // Advance credit wallet (cache of the append-only credit ledger); changes only inside payment transactions.
+    creditBalancePaise: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
     status: { type: String, enum: STUDENT_STATUSES, default: 'ACTIVE' },
     currentEnrollmentId: { type: ObjectId },
     parentUserId: { type: ObjectId, default: null },
