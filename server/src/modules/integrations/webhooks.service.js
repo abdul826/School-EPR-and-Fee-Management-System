@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { AppError, Errors } from '../../lib/errors.js';
 import { safeEqual } from '../../lib/tokens.js';
 import { settleOnlinePayment } from '../payments/online.service.js';
+import { handleExternalRefund } from '../payments/refunds.service.js';
 import { findLinkByAccount, loadGateway } from './gateway.service.js';
 
 const PAYMENT_EVENTS = new Set(['payment.captured', 'payment.authorized', 'order.paid']);
@@ -34,6 +35,7 @@ async function processEvent(ctx, tenant, payload, meta) {
     );
     return marked.matchedCount ? 'FAILURE_NOTED' : 'IGNORED_UNKNOWN_ORDER';
   }
+  if (type === 'refund.processed') return handleExternalRefund(ctx, tenant, entityOf(payload, 'refund'), meta);
   return 'IGNORED_EVENT';
 }
 

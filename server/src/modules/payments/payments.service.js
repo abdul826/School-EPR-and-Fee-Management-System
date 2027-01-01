@@ -294,7 +294,7 @@ export async function collectPayment(ctx, tenant, actor, input, idempotencyKey, 
 const reasonSchema = z.object({ reason: z.string().trim().min(3, 'Enter a reason').max(300) });
 const clearSchema = z.object({ clearedDate: isoDate.optional(), upTo: z.string().regex(PERIOD_PATTERN).optional() });
 
-async function loadPayment(tenant, id) {
+export async function loadPayment(tenant, id) {
   if (!OBJECT_ID_PATTERN.test(String(id))) throw Errors.notFound('Payment not found');
   const payment = await tenant.models.Payment.findById(id).lean();
   if (!payment) throw Errors.notFound('Payment not found');
@@ -307,29 +307,40 @@ async function loadPayment(tenant, id) {
  * corrected with REVERSED ledger entries, and the receipt is stamped VOID. Payments on the same bills must be
  * voided newest first; credit that was already spent cannot be taken back.
  */
-export async function voidPayment(ctx, tenant, actor, id, input, meta) {
-  const { reason } = parseWith(reasonSchema, input);
-  const payment = await loadPayment(tenant, id);
-  if (payment.status !== 'SUCCESS') throw Errors.conflict(payment.status === 'VOIDED' ? 'This payment is already voided' : 'Only a completed payment can be voided');
-  if (payment.method === 'RAZORPAY') throw new AppError(409, 'USE_REFUND', 'An online payment is returned to the parent with a refund; it cannot be voided');
-  const { Payment, FeeInvoice, Student, CreditLedger, Receipt } = tenant.models;
-
+/** A payment can be taken back only if nothing later depends on it (newest first) and the credit it added is still unspent. */
+export async function assertReversible(tenant, payment) {
+  const { Payment, Student } = tenant.models;
   const invoiceIds = payment.allocations.map((a) => a.invoiceId);
   if (invoiceIds.length && (await Payment.exists({ _id: { $gt: payment._id }, status: 'SUCCESS', 'allocations.invoiceId': { $in: invoiceIds } }))) {
     throw new AppError(409, 'VOID_BLOCKED', 'A later payment was made against the same bills. Void the later payment first.');
   }
+  if (payment.creditAddedPaise > 0) {
+    const student = await Student.findById(payment.studentId, { creditBalancePaise: 1 }).lean();
+    if ((student?.creditBalancePaise ?? 0) < payment.creditAddedPaise) throw new AppError(409, 'VOID_BLOCKED', 'The advance credit from this payment has already been used. Void the payments that used it first.');
+  }
+}
 
+/**
+ * Takes a payment's effects back in one transaction: bills (and the late fee it froze), advance credit, ledger and
+ * receipt. The payment stays on record as VOIDED (staff) or REFUNDED (money returned through the gateway).
+ */
+export async function reversePayment(ctx, tenant, actor, payment, { status, reason, refundId }) {
+  const { Payment, FeeInvoice, Student, CreditLedger, Receipt } = tenant.models;
   const now = new Date();
+  const refunded = status === 'REFUNDED';
+  const mark = refunded ? { status, refund: { at: now, by: actor.userId, reason, refundId } } : { status, void: { at: now, by: actor.userId, reason } };
+  const word = refunded ? 'refunded' : 'voided';
+
   await withTransaction(ctx, async (session) => {
-    const claimed = await Payment.updateOne({ _id: payment._id, status: 'SUCCESS' }, { $set: { status: 'VOIDED', void: { at: now, by: actor.userId, reason } } }, { session });
-    if (claimed.modifiedCount !== 1) throw Errors.conflict('This payment is already voided');
+    const claimed = await Payment.updateOne({ _id: payment._id, status: 'SUCCESS' }, { $set: mark }, { session });
+    if (claimed.modifiedCount !== 1) throw Errors.conflict(`This payment is already ${word}`);
 
     for (const a of payment.allocations) {
       const invoice = await FeeInvoice.findById(a.invoiceId).session(session).lean();
       if (!invoice) continue;
       const paidPaise = invoice.paidPaise - a.appliedPaise;
       const balancePaise = invoice.balancePaise + a.appliedPaise - a.lateFeeAddedPaise;
-      if (paidPaise < 0 || balancePaise < 0) throw Errors.conflict('A bill changed after this payment, so it cannot be voided automatically');
+      if (paidPaise < 0 || balancePaise < 0) throw Errors.conflict(`A bill changed after this payment, so it cannot be ${word} automatically`);
       const res = await FeeInvoice.updateOne(
         { _id: invoice._id, version: invoice.version ?? 0 },
         {
@@ -359,13 +370,22 @@ export async function voidPayment(ctx, tenant, actor, id, input, meta) {
     }
     let balance = before;
     const entries = [];
-    if (payment.creditAddedPaise > 0) entries.push({ amountPaise: payment.creditAddedPaise, balanceAfterPaise: (balance -= payment.creditAddedPaise), note: 'Credit from a voided payment removed' });
-    if (payment.creditUsedPaise > 0) entries.push({ amountPaise: payment.creditUsedPaise, balanceAfterPaise: (balance += payment.creditUsedPaise), note: 'Credit used by a voided payment restored' });
+    if (payment.creditAddedPaise > 0) entries.push({ amountPaise: payment.creditAddedPaise, balanceAfterPaise: (balance -= payment.creditAddedPaise), note: `Credit from a ${word} payment removed` });
+    if (payment.creditUsedPaise > 0) entries.push({ amountPaise: payment.creditUsedPaise, balanceAfterPaise: (balance += payment.creditUsedPaise), note: `Credit used by a ${word} payment restored` });
     if (entries.length) await CreditLedger.insertMany(entries.map((e) => ({ ...e, type: 'REVERSED', studentId: payment.studentId, paymentId: payment._id, createdBy: actor.userId })), { session });
     if (payment.receiptId) await Receipt.updateOne({ _id: payment.receiptId }, { $set: { status: 'VOID', voidedAt: now } }, { session });
   });
+}
+
+export async function voidPayment(ctx, tenant, actor, id, input, meta) {
+  const { reason } = parseWith(reasonSchema, input);
+  const payment = await loadPayment(tenant, id);
+  if (payment.status !== 'SUCCESS') throw Errors.conflict(payment.status === 'VOIDED' ? 'This payment is already voided' : 'Only a completed payment can be voided');
+  if (payment.method === 'RAZORPAY') throw new AppError(409, 'USE_REFUND', 'An online payment is returned to the parent with a refund; it cannot be voided');
+  await assertReversible(tenant, payment);
+  await reversePayment(ctx, tenant, actor, payment, { status: 'VOIDED', reason });
   await auditTenant(tenant, meta, { action: 'PAYMENT_VOIDED', actorId: actor.userId, actorRole: actor.role, entityType: 'Payment', entityId: payment._id, reason, metadata: { studentId: String(payment.studentId), amountPaise: payment.amountPaise, receiptNo: payment.receiptNo, creditAddedPaise: payment.creditAddedPaise, creditUsedPaise: payment.creditUsedPaise } });
-  return paymentView(await Payment.findById(payment._id).lean());
+  return paymentView(await tenant.models.Payment.findById(payment._id).lean());
 }
 
 /** A cheque has cleared: now it is applied FIFO like cash, on the clearance date, and the receipt is issued (Q-05, ADR-019). */

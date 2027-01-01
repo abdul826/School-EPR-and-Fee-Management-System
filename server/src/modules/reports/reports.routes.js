@@ -6,7 +6,7 @@ import { pdfMoney, tablePdf } from './tablePdf.js';
 
 const STAFF = ['SCHOOL_SUPER_ADMIN', 'SCHOOL_ADMIN'];
 const dateText = (iso) => (iso ? `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}` : '');
-const MODE = { CASH: 'Cash', UPI: 'UPI', CHEQUE: 'Cheque', CREDIT: 'Advance credit' };
+const MODE = { CASH: 'Cash', UPI: 'UPI', CHEQUE: 'Cheque', CREDIT: 'Advance credit', RAZORPAY: 'Online' };
 
 const sendPdf = (res, name, buffer) => res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name}"`, 'Cache-Control': 'private, no-store' }).send(buffer);
 
@@ -46,7 +46,7 @@ export function reportRoutes(ctx) {
         mode: MODE[p.method],
         ref: p.utr ?? p.cheque ?? '',
         by: p.collectedByName ?? '',
-        status: p.status === 'SUCCESS' ? '' : p.status === 'PENDING_CLEARANCE' ? 'Pending' : p.status === 'VOIDED' ? 'VOID' : 'Bounced',
+        status: p.status === 'SUCCESS' ? '' : p.status === 'PENDING_CLEARANCE' ? 'Pending' : p.status === 'VOIDED' ? 'VOID' : p.status === 'REFUNDED' ? 'Refunded' : 'Bounced',
         amount: pdfMoney(p.method === 'CREDIT' ? p.creditUsedPaise : p.amountPaise),
       })),
       summary: [
@@ -54,11 +54,18 @@ export function reportRoutes(ctx) {
         ['Cash', pdfMoney(s.byMethod.CASH)],
         ['UPI', pdfMoney(s.byMethod.UPI)],
         ['Cheque', pdfMoney(s.byMethod.CHEQUE)],
+        ['Online (Razorpay)', pdfMoney(s.byMethod.RAZORPAY)],
         ['Advance credit used', pdfMoney(s.creditUsedPaise)],
         ['Voided', `${s.voided.count} (${pdfMoney(s.voided.amountPaise)})`],
+        ['Refunded', `${s.refunded.count} (${pdfMoney(s.refunded.amountPaise)})`],
       ],
     });
     sendPdf(res, 'collection-report.pdf', pdf);
+  });
+
+  router.get('/online-payments', async (req, res) => {
+    const { items, meta, intents, refunds } = await reports.onlinePaymentsReport(req.tenant, req.query);
+    res.json({ success: true, data: { items, intents, refunds }, meta });
   });
 
   router.get('/items-sold', async (req, res) => {

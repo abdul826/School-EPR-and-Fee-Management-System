@@ -173,7 +173,31 @@ export const webhookEventSchema = new mongoose.Schema(
 webhookEventSchema.index({ provider: 1, eventId: 1 }, { unique: true });
 webhookEventSchema.index({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 90 });
 
+/**
+ * Money returned to a parent through Razorpay. Only full refunds are supported: the payment's effects on the bills are
+ * taken back together with it, so a refund that is sent but not yet booked is kept visible (REVERSAL_FAILED) and retried.
+ */
+export const refundSchema = new mongoose.Schema(
+  {
+    paymentId: { type: ObjectId, required: true },
+    razorpayPaymentId: String,
+    razorpayRefundId: String,
+    amountPaise: paise,
+    status: { type: String, enum: ['PENDING', 'COMPLETE', 'REVERSAL_FAILED', 'FAILED'], default: 'PENDING' },
+    source: { type: String, enum: ['STAFF', 'RAZORPAY'], default: 'STAFF' },
+    reason: { type: String, maxlength: 300 },
+    error: String,
+    createdBy: ObjectId,
+  },
+  { timestamps: true, collection: 'refunds' }
+);
+
+// One live refund per payment; a failed attempt frees the slot again.
+refundSchema.index({ paymentId: 1 }, { unique: true, partialFilterExpression: { status: { $in: ['PENDING', 'COMPLETE', 'REVERSAL_FAILED'] } } });
+refundSchema.index({ razorpayRefundId: 1 }, { unique: true, partialFilterExpression: { razorpayRefundId: { $type: 'string' } } });
+
 registerTenantModel('Payment', paymentSchema);
+registerTenantModel('Refund', refundSchema);
 registerTenantModel('WebhookEvent', webhookEventSchema);
 registerTenantModel('PaymentIntent', paymentIntentSchema);
 registerTenantModel('Receipt', receiptSchema);

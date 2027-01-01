@@ -4,6 +4,7 @@ import { csrfProtection } from '../../auth/csrf.js';
 import { authenticate, requireRole } from '../../middleware/authenticate.js';
 import * as gateway from './gateway.service.js';
 import { handleRazorpayWebhook } from './webhooks.service.js';
+import { reconcileSchool } from '../payments/reconcile.service.js';
 
 /** Payment gateway connection: only the School Super Admin (roles matrix). Secrets are never returned. */
 export function integrationRoutes(ctx) {
@@ -21,6 +22,10 @@ export function integrationRoutes(ctx) {
   });
   router.put('/razorpay/online', async (req, res) => {
     res.json({ success: true, data: await gateway.setOnlinePayments(ctx, req.tenant, req.auth, req.body, requestMeta(req)) });
+  });
+  // Support button: check this school's pending online payments with Razorpay right now.
+  router.post('/razorpay/reconcile', async (req, res) => {
+    res.json({ success: true, data: await reconcileSchool(ctx, req.tenant) });
   });
   router.get('/razorpay/connect', (req, res) => {
     // The host was already matched to this school by the tenant resolver, so it is safe to send the owner back to it.
