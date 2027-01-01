@@ -83,7 +83,7 @@ Milestones (planned 2027-01-01): M5.1 payment engine (cash / UPI, FIFO, credit w
 | M5.3 Half-A4 receipt PDF (PDFKit, QR, settlement breakdown, VOID watermark), signed QR token with public non-PII verification, UPI payment link from the school's own UPI ID | Completed | 350 server tests; qrcode 1.5 |
 | M5.4 Reports: payments (filters, receipt range, serial / date sort, search, totals by mode) + collection PDF, defaulters (class-wise, late fee, PDF), items sold, detailed concessions | Completed | 362 server tests |
 | M5.5 Client Collect Fee (search by student / parent / class, dues up to a month, Pay this month, Cash / UPI QR / Cheque, backdating, idempotent submit), payments list with Void and cheque clear / bounce, printable Half-A4 receipt, public QR verify page, Settings → Payments | Completed | 114 client tests |
-| M5.6 Client Reports | Planned | |
+| M5.6 Client Reports (Payments with filters, receipt range, void badge, PDF; Defaulters with PDF; Items sold) and Detailed Concessions page | Completed | 119 client tests |
 | M5.7 Phase 5 verification | Planned | |
 
 ## Phase 6–9 — Planned

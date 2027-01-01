@@ -31,6 +31,8 @@ const TransportPage = named(() => import('@/pages/console/TransportPage'), 'Tran
 const FeeSetupPage = named(() => import('@/pages/console/fees/FeeSetupPage'), 'FeeSetupPage');
 const FeeGenerationPage = named(() => import('@/pages/console/fees/FeeGenerationPage'), 'FeeGenerationPage');
 const CollectFeePage = named(() => import('@/pages/console/fees/CollectFeePage'), 'CollectFeePage');
+const ReportsPage = named(() => import('@/pages/console/reports/ReportsPage'), 'ReportsPage');
+const ConcessionsPage = named(() => import('@/pages/console/reports/ConcessionsPage'), 'ConcessionsPage');
 const ReceiptPrintPage = named(() => import('@/pages/print/ReceiptPrintPage'), 'ReceiptPrintPage');
 const VerifyReceiptPage = named(() => import('@/pages/public/VerifyReceiptPage'), 'VerifyReceiptPage');
 
@@ -49,6 +51,8 @@ const consolePages = {
   'fee-setup': FeeSetupPage,
   'fee-generation': FeeGenerationPage,
   'collect-fee': CollectFeePage,
+  reports: ReportsPage,
+  concessions: ConcessionsPage,
 };
 
 function consolePage(item) {

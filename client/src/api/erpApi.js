@@ -450,6 +450,26 @@ export const erpApi = createApi({
       query: (token) => ({ url: `/public/receipts/verify/${token}` }),
       transformResponse: unwrap,
     }),
+    paymentsReport: build.query({
+      query: (params) => ({ url: '/reports/payments', params }),
+      transformResponse: (response) => ({ items: response.data, meta: response.meta }),
+      providesTags: ['Payments'],
+    }),
+    defaultersReport: build.query({
+      query: (params) => ({ url: '/reports/defaulters', params }),
+      transformResponse: unwrap,
+      providesTags: ['Payments', 'Invoices'],
+    }),
+    itemsSoldReport: build.query({
+      query: (params) => ({ url: '/reports/items-sold', params }),
+      transformResponse: unwrap,
+      providesTags: ['Invoices'],
+    }),
+    concessionsReport: build.query({
+      query: (params) => ({ url: '/reports/concessions', params }),
+      transformResponse: (response) => ({ items: response.data, meta: response.meta }),
+      providesTags: ['Invoices'],
+    }),
   }),
 });
 
@@ -539,4 +559,8 @@ export const {
   usePaymentSettingsQuery,
   useUpdatePaymentSettingsMutation,
   useVerifyReceiptQuery,
+  usePaymentsReportQuery,
+  useDefaultersReportQuery,
+  useItemsSoldReportQuery,
+  useConcessionsReportQuery,
 } = erpApi;

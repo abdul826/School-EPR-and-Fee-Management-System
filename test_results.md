@@ -366,3 +366,9 @@ Note: one full server run timed out two suites because the laptop slept (test cl
 | `client/src/collectFee.test.jsx` — find a student by parent name and see dues and advance credit; collect cash with an `Idempotency-Key` header (no reference sent for cash); a failed request retried unchanged keeps the same key; cheque needs a cheque number and is recorded as pending; UPI shows a Settings link when no UPI ID is set; payments list with VOIDED badge, void with a reason, clear a pending cheque; printable Half-A4 receipt with breakdown, advance credit line, VOID mark and QR; public verify page shows only receipt facts (no student name) and a clear message for a bad code; Settings → Payments saves UPI ID, payee name and prefix | 10 | ✅ |
 | `client/src/App.test.jsx` — the honest-placeholder test now uses Analytics, since Collect Fee is built | 10 | ✅ |
 | **Totals** | **362 server + 114 client** | client full run, lint and production build passed; full server run at M5.7 |
+## 2027-01-01 — Milestone M5.6 (Client: Reports and Detailed Concessions)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/reports.test.jsx` — payments report with totals by mode, VOID badge and filters sent to the server (mode, receipt range, search); end date before start date is refused without calling the server and the PDF link carries the same filters; defaulters class by class with late fee, month and class filters; items sold with collected / due; Detailed Concessions with bill, reason, approver and "Include reversed" | 5 | ✅ |
+| **Totals** | **362 server + 119 client** | client full run, lint and production build passed; full server run at M5.7 |
