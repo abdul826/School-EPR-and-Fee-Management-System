@@ -48,6 +48,20 @@ const envSchema = z.object({
   LOGIN_RATE_LIMIT_PER_IP: z.coerce.number().int().min(1).default(30),
   LOGIN_RATE_LIMIT_PER_IDENTIFIER: z.coerce.number().int().min(1).default(10),
   LOGIN_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(10).default(15 * 60),
+
+  // Integrations (Phase 6). Secrets of a school's payment gateway are encrypted with this key (AES-256-GCM).
+  INTEGRATION_ENCRYPTION_KEY: z.string().min(32, 'must be at least 32 characters').optional(),
+  // Razorpay TEST MODE only (Q-11): live keys are refused unless the platform owner sets this flag; school admins cannot.
+  RAZORPAY_ALLOW_LIVE: booleanFromString.default(false),
+  RAZORPAY_API_BASE: z.string().url().default('https://api.razorpay.com'),
+  RAZORPAY_AUTH_BASE: z.string().url().default('https://auth.razorpay.com'),
+  RAZORPAY_OAUTH_CLIENT_ID: z.string().min(1).optional(),
+  RAZORPAY_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
+  RAZORPAY_OAUTH_REDIRECT_URI: z.string().url().optional(),
+  // Webhook secret of the platform's Razorpay partner application (schools linked through OAuth).
+  RAZORPAY_WEBHOOK_SECRET: z.string().min(8).optional(),
+  // How often pending online payments are reconciled with Razorpay; 0 turns the job off.
+  RECONCILE_INTERVAL_SECONDS: z.coerce.number().int().min(0).max(3600).default(300),
 });
 
 export function loadConfig(source = process.env) {
@@ -69,6 +83,9 @@ export function loadConfig(source = process.env) {
   }
   if (env.NODE_ENV === 'production' && env.BCRYPT_COST < 12) {
     throw new Error('BCRYPT_COST must be at least 12 in production');
+  }
+  if (env.NODE_ENV === 'production' && !env.INTEGRATION_ENCRYPTION_KEY) {
+    throw new Error('INTEGRATION_ENCRYPTION_KEY is required in production');
   }
   if (env.NODE_ENV === 'production' && env.COOKIE_SECURE === false) {
     throw new Error('COOKIE_SECURE cannot be disabled in production');
@@ -100,6 +117,18 @@ export function loadConfig(source = process.env) {
       origins: env.CORS_ORIGINS.split(',')
         .map((o) => o.trim())
         .filter(Boolean),
+    }),
+    integrations: Object.freeze({
+      // A fixed development key keeps local setups working; production must provide its own.
+      encryptionKey: env.INTEGRATION_ENCRYPTION_KEY ?? 'dev-only-integration-encryption-key-change-me',
+      razorpay: Object.freeze({
+        allowLive: env.RAZORPAY_ALLOW_LIVE,
+        apiBase: env.RAZORPAY_API_BASE.replace(/\/$/, ''),
+        authBase: env.RAZORPAY_AUTH_BASE.replace(/\/$/, ''),
+        oauth: Object.freeze({ clientId: env.RAZORPAY_OAUTH_CLIENT_ID, clientSecret: env.RAZORPAY_OAUTH_CLIENT_SECRET, redirectUri: env.RAZORPAY_OAUTH_REDIRECT_URI }),
+        webhookSecret: env.RAZORPAY_WEBHOOK_SECRET,
+        reconcileIntervalSeconds: env.RECONCILE_INTERVAL_SECONDS,
+      }),
     }),
     auth: Object.freeze({
       schoolSecret: env.JWT_SCHOOL_SECRET,

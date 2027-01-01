@@ -86,7 +86,19 @@ Milestones (planned 2027-01-01): M5.1 payment engine (cash / UPI, FIFO, credit w
 | M5.6 Client Reports (Payments with filters, receipt range, void badge, PDF; Defaulters with PDF; Items sold) and Detailed Concessions page | Completed | 119 client tests |
 | M5.7 Phase 5 verification: authz matrix for payments / receipts / reports (9 callers), 8 of 9 mutation checks caught (the survivor is a defence-in-depth wallet lock), independent code review (5 findings, all fixed, ADR-031), browser check on demo-school | Completed | 385 server + 120 client tests |
 
-## Phase 6–9 — Planned
+## Phase 6 — Razorpay TEST MODE — **In Progress** (branch `phase-6/razorpay`, PR #4 of Phase 5 merged)
+Milestones (planned 2027-01-01): M6.1 gateway link, encrypted secrets, OAuth + test-key connection · M6.2 online orders, verify, idempotent settlement, parent fee APIs · M6.3 webhook · M6.4 refunds, reconciliation job, online report · M6.5 client (Settings → Payment Gateway, Parent portal Pay Online, Reports) · M6.6 verification.
+
+| Milestone | Status | Notes |
+|---|---|---|
+| M6.1 Gateway link: platform `payment_gateway_links` (account id unique, routes webhooks), AES-256-GCM encrypted secrets bound to the school, connect with Razorpay TEST keys (checked against Razorpay) or OAuth (signed state, token refresh), live keys / live tokens refused (`RAZORPAY_ALLOW_LIVE=false`), disconnect wipes secrets, online payments switch, Super Admin only | Completed | 9 new server tests; fake Razorpay server for tests |
+| M6.2 Online orders, verify, settlement, parent fee APIs | Planned | |
+| M6.3 Razorpay webhook | Planned | |
+| M6.4 Refunds, reconciliation job, online payments report | Planned | |
+| M6.5 Client: Settings → Payment Gateway, Parent portal fees + Pay Online, Reports | Planned | |
+| M6.6 Phase 6 verification | Planned | |
+
+## Phase 7–9 — Planned
 See roadmap. Phase 10 (AWS deployment) — Deferred.
 
 ## Business decisions — **Recorded 2026-12-31**

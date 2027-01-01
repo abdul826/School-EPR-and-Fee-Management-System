@@ -382,3 +382,9 @@ Note: one full server run timed out two suites because the laptop slept (test cl
 | Independent code review (`git diff main...phase-5/collection`): 5 findings fixed with tests — wallet guard on students created before Phase 5 (409 on overpayment / void), idempotency key released after commit (now stored inside the money transaction), Items sold counted late fees as collected, collection PDF aggregation too large, default cash ignored advance credit. Reverting the wallet fix fails the new test | ✅ |
 | Browser check on demo-school: Settings → Payments saved, Collect Fee search, ₹1,400 cash (May bill + frozen late fee) → receipt RCP-00001 and printable Half-A4 page with QR | ✅ |
 | **Totals** | **385 server + 120 client**, lint clean, production build passed |
+
+## 2027-01-01 — Milestone M6.1 (Razorpay gateway link) — branch `phase-6/razorpay`
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/gateway.integration.test.js` — Super Admin only (admin / teacher 403); key format, live keys refused (`LIVE_MODE_BLOCKED`), keys Razorpay rejects (400); secrets stored encrypted, never returned, bound to the school and the key (other school / other key cannot decrypt); one Razorpay account per school (409); online payments switch needs a connection, disconnect turns it off and wipes secrets, reconnect works; OAuth: needs the platform client, Razorpay authorize URL, callback stores tokens for the school in the signed state and redirects back, tokens renew before expiry, forged / tampered / expired state and live tokens refused | 9 | ✅ |

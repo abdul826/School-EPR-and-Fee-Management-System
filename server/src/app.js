@@ -23,6 +23,7 @@ import { promotionRoutes } from './modules/students/promotion.routes.js';
 import { feeRoutes } from './modules/fees/fees.routes.js';
 import { reportRoutes } from './modules/reports/reports.routes.js';
 import { paymentRoutes, publicReceiptRoutes, receiptRoutes } from './modules/payments/payments.routes.js';
+import { integrationRoutes, razorpayOAuthCallbackRoutes } from './modules/integrations/integrations.routes.js';
 
 /** Allows configured origins plus `<base>` / `<slug>.<base>` (https only in production). */
 export function buildOriginChecker({ origins, baseDomain, isProduction }) {
@@ -79,6 +80,8 @@ export function createApp(ctx) {
   const api = express.Router();
   api.use('/health', healthRoutes({ platformConnection: ctx.platformConnection, redis: ctx.redis }));
   api.use('/platform', platformRoutes(ctx));
+  // Razorpay sends the school owner back here; the school comes from the signed state, not from the host.
+  api.use('/integrations/razorpay/callback', razorpayOAuthCallbackRoutes(ctx));
 
   const tenantScoped = express.Router();
   tenantScoped.use(
@@ -103,6 +106,7 @@ export function createApp(ctx) {
   tenantScoped.use('/certificates', certificateRoutes(ctx));
   tenantScoped.use('/recycle-bin', recycleBinRoutes(ctx));
   tenantScoped.use('/fees', feeRoutes(ctx));
+  tenantScoped.use('/integrations', integrationRoutes(ctx));
   tenantScoped.use('/payments', paymentRoutes(ctx));
   tenantScoped.use('/reports', reportRoutes(ctx));
   tenantScoped.use('/receipts', receiptRoutes(ctx));
