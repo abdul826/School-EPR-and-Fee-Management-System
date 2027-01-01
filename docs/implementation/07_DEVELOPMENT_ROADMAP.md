@@ -55,6 +55,7 @@ Milestone status values: Planned · In Progress · Implemented · Tested · Comp
 - **Backend:** fee heads, structures (exact spread), bulk setup, transport bulk update, monthly/multi-month generation (bulkWrite chunks, batch undo), single-student regeneration, extra charges, concessions/write-off, **configurable new-admission concessions (Q-07)**, **configurable late-fee policy (enable, per-day amount, grace days, cap — Q-08)**, **configurable mid-session admission policy (FULL_ANNUAL / REMAINING_MONTHS / PRORATED — Q-09)**, bill lock service.
 - **Frontend:** Fee Setup (IMG-09/10), Fee Generation, Settings → Fee Policies.
 - **Tests:** rounding Σ = annual, generation idempotent per period, undo blocked when paid, bill lock 409, late-fee grace/cap/disabled, mid-session policy amounts, new-admission concession records, 12k invoices perf.
+- **Status: Completed 2026-12-31** (M4.1–M4.7, branch `phase-4/fee-engine`; 314 server + 104 client tests; 12,000 bills in 5.1 s; see `development_progress.md` and ADR-030).
 
 ## Phase 5 — Manual collection, receipts, reports
 - **Backend:** collect (Cash/UPI/Cheque) with FIFO + credit ledger + idempotency + transactions, cheque clear/bounce, void, receipts (Half-A4 PDFKit + signed QR), UPI QR from tenant VPA, payment reports, defaulters, concessions report.

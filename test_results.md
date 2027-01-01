@@ -284,3 +284,54 @@ Mutation check: disabling the dependent-records check → the blocking test fail
 | Mutation checks — removing the TC slot claim → TC test failed; reading admission numbers outside the transaction → import test failed (both restored) | — | ✅ |
 | Browser E2E on demo-school (`npm run tenant:sync-indexes -w server` first): CSV import of 5 students (`DPS-2026-0001…0005`), Students toolbar incl. ID cards, ID cards print preview (front + mirrored back with real branding), delete from drawer with reason → drawer closes → Recycle Bin → Restore | — | ✅ |
 | **Totals** | **220 server + 81 client** | **all passed** (lint clean) |
+## 2026-12-31 — Milestone M4.1 (Fee heads & fee policies)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/unit.money.test.js` — exact annual spread (₹2,500 → 4 × ₹209 + 8 × ₹208, Σ = annual; every amount ₹1…₹5,000 adds up; odd paise amounts), percent and proration rounding | 4 | ✅ |
+| `server/tests/feeSetup.integration.test.js` — heads: duplicates in any case/spacing 409, list by name, one transport head (optional, never spread/concession), edit/deactivate, audited; policies: defaults (late fee off, FULL_ANNUAL), enabled late fee needs per-day amount + cap + integer paise + grace ≤ 365, per-head overrides validated (unknown policy/head, duplicates), audit before/after; teacher 403; School B isolation | 7 | ✅ |
+| **Totals** | **231 server + 81 client** | **all passed** (lint clean) |
+## 2026-12-31 — Milestone M4.2 (Fee structures & transport fee update)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/feeStructures.integration.test.js` — preview: ₹2,500 spread → 4 × ₹209 + 8 × ₹208 (Σ exact), per-item spread override, compulsory totals exclude transport and concessions; validation (empty, zero/fractional amount, duplicate head, unknown/inactive head, percentage on a charge, spread transport, concession without amount); save/replace (201 then 200), list, audited with before/after totals; bulk setup (created / updated / skipped, overwrite, empty/unknown classes); delete (404 second time); transport bulk update (preview by default, only students paying the old fee, per-stoppage, stoppage defaults optional, audited, no-op and invalid amounts 400); teacher 403, School B isolation | 11 | ✅ |
+| **Totals** | **242 server + 81 client** | **all passed** |
+## 2026-12-31 — Milestone M4.3 (Fee generation engine)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/unit.billing.test.js` — month ranges across a year end, session indexing; late fee (grace, per-day, cap, disabled, nothing owed, before due date); `planInvoice`: exact installments, own transport fee vs structure fallback, excluded heads, new-admission concession as entry (percent rounded to the rupee, flat capped so a bill never goes negative), mid-session FULL_ANNUAL / REMAINING_MONTHS / PRORATED (16 of 31 days) / per-head override, first-month and earlier-session admissions are not mid-session | 14 | ✅ |
+| `server/tests/feeGeneration.integration.test.js` — input validation (end before start, outside session, bad format, due day, unknown class); preview by default writes nothing and names classes without a structure; generation (spread installments, ₹900 transport fee, previous dues on one bill only, concession entries, due dates, sequential `INV-2026-27-000001…`, policy snapshot); left students and classes without a structure skipped; idempotent (same months → `NOTHING_TO_GENERATE`, longer range adds only the new month); listing (filters, pagination, totals, 400 for limit 500); late fee off → 0, on → capped; undo (reason, cancelled not deleted, month regenerable, blocked by payment and by hand-made write-off, previous dues move to the new first bill); mid-session policies end to end; two simultaneous generations → one 201 / one 409, never two bills for a student-month; teacher 403, School B isolation | 18 | ✅ |
+| `server/tests/feePerformance.integration.test.js` — 1,000 students × 12 months: preview, generate **12,000 bills in 5.1 s** (the original app took 15 minutes), unique bill numbers, lab fee adds up to exactly ₹2,500 per student, repeat request answered in 0.3 s | 2 | ✅ |
+| **Totals** | **276 server + 81 client** | **all passed** (lint clean) |
+## 2026-12-31 — Milestone M4.4 (Regeneration, extra charges, write-off, bill lock, ledger)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/feeAdjustments.integration.test.js` — regeneration: preview writes nothing; Aug–Mar without Transport turns ₹3,209 into ₹2,109 (old bills cancelled and kept, earlier months unchanged, batch not undoable); months with a payment or hand-made write-off are never touched (`lockedPeriods`); previous dues stay on one live bill; unknown head / left student / class without structure / reversed range rejected; extra charges: separate `EXTRA` bill, optional fee head, validation (zero, fractional, empty, unknown head, left student, unknown student); write-off & concessions: fixed amount, percentage of balance, whole-balance write-off → status PAID with a record, limited to what is owed, reason required, allowed on a part-paid bill, reverse once (not twice, not new-admission); cancel: reason, once only, `BILL_LOCKED` 409 for a paid bill; student ledger: totals billed / paid / remaining up to a month, late fee under the current policy; teacher 403 on every route, School B gets 404 | 16 | ✅ |
+| **Totals** | **292 server + 81 client** | **all passed** |
+## 2026-12-31 — Milestone M4.5 (Client: Fee Setup & Fee policies)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/fees.test.jsx` — exact spread parity with the server (₹2,500 → 4 × ₹209 + 8 × ₹208; every amount ₹1…₹3,000 adds up); heads list with Optional / Spread /12 / New admissions badges; add head (flags in payload); remove head; new structure: live "≈ ₹209/mo" hint, monthly total excludes transport and concessions, exact PUT payload (spread, transport fallback, percentage concession); edit keeps class fixed and shows current amounts; invalid amount shows a row error and sends nothing; bulk setup payload + skipped classes message; Update Transport Fees preview → apply (two calls: dryRun true, then false); Fee policies: late fee hidden until enabled, example sentence, payload in paise; mid-session default + per-head rule; server validation message shown | 13 | ✅ |
+| `client/src/App.test.jsx` — placeholder check now uses Collect Fee (Phase 5) because Fee Setup is implemented | 10 | ✅ |
+| **Totals** | **292 server + 94 client** | **all passed** (lint + production build clean) |
+## 2026-12-31 — Milestone M4.6 (Client: Fee Generation & student fee ledger)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/feeGeneration.test.jsx` — Fee Generation: preview shows bills / total / concession / already-billed / classes without a structure, Generate stays disabled until a preview, exact payloads (months, due day, classes, dryRun), success message; end before start and due day 31 refused without calling the server; earlier generations (Undone badge with reason, one-student runs not undoable), undo needs a reason, blocked undo shows the server's reasons; student ledger: totals up to a month, Locked and late-fee notes, hand-made write-off line, Cancel only on unpaid bills; add charge (payload with fee head); write off whole balance and % concession (percentBp 1250); reverse a concession and cancel a bill with reasons; regenerate without Transport shows the preview (before → after, locked months) before confirming; session months across the year end | 10 | ✅ |
+| **Totals** | **292 server + 104 client** | **all passed** (lint + production build clean) |
+## 2026-12-31 — Milestone M4.7 (Phase 4 verification)
+
+| Check | Tests | Result |
+|---|---|---|
+| Authorization matrix — 21 fee endpoints (heads, policies, structures, bulk, transport update, generate, regenerate, undo, batches, invoices, concessions, cancel, revoke, extra charges, ledger) × 9 callers (anonymous, pending password, super admin, admin, teacher, parent, student, other school's cookies, platform token) | +21 (54 total) | ✅ |
+| Mutation checks — removing the bill-lock guards → cancel-paid test failed; removing the write-off ≤ balance check → limit test failed; dropping the unique index → concurrent generation test failed (all restored from git) | — | ✅ |
+| Independent code review (6 findings, all fixed with regression tests): previous dues can no longer be billed twice (second unique partial index `hasPrevDue`); regeneration refuses to cancel the bill carrying the previous dues without a replacement, names months whose unpaid bills would be cancelled, and cancels bills only if unchanged (`version`); hand-made concessions counted on the bill (`manualConcessionCount`) so undo is not falsely blocked after a reversal and needs no 144k-id lookups; extra-charge due date must be a real date, late fee never NaN; an unfinished generation shows as Incomplete and can be undone; undo re-checks inside its transaction | +5 server, +1 client assertions | ✅ |
+| Browser E2E on demo-school (`npm run tenant:sync-indexes -w server` first): 4 fee heads, bulk setup for Class 1–3 (live ≈ ₹209/mo hint, ₹1,209/mo, ₹14,500/year), late fee ₹10/day grace 2 cap ₹500, generate Apr–Jun → 15 bills ₹18,135 with 15 concession entries, student Fees section: write-off of April → PAID with record, extra charge ₹350, regenerate May–Jun without Lab Fee (preview ₹2,176 → ₹1,800) | — | ✅ |
+| **Totals** | **318 server + 104 client** | **all passed** (lint + production build clean) |
+
+Note: one full server run timed out two suites because the laptop slept (test clock jumped ~10 h); both suites passed when re-run.

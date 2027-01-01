@@ -16,7 +16,7 @@ const unwrap = (response) => response.data;
 export const erpApi = createApi({
   reducerPath: 'erpApi',
   baseQuery: axiosBaseQuery,
-  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport', 'Students', 'Promotions', 'Certificates', 'RecycleBin'],
+  tagTypes: ['PublicInfo', 'Admissions', 'OfficeLogins', 'Branding', 'AcademicYears', 'Classes', 'Subjects', 'AcademicSettings', 'Staff', 'Transport', 'Students', 'Promotions', 'Certificates', 'RecycleBin', 'FeeSetup', 'Invoices'],
   endpoints: (build) => ({
     publicSchoolInfo: build.query({
       query: () => ({ url: '/public/school-info' }),
@@ -307,6 +307,101 @@ export const erpApi = createApi({
       transformResponse: unwrap,
       invalidatesTags: ['Students'],
     }),
+    feeHeads: build.query({
+      query: (params) => ({ url: '/fees/heads', params }),
+      transformResponse: unwrap,
+      providesTags: ['FeeSetup'],
+    }),
+    createFeeHead: build.mutation({
+      query: (body) => ({ url: '/fees/heads', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['FeeSetup'],
+    }),
+    updateFeeHead: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/fees/heads/${id}`, method: 'patch', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['FeeSetup'],
+    }),
+    feeStructures: build.query({
+      query: (params) => ({ url: '/fees/structures', params }),
+      transformResponse: unwrap,
+      providesTags: ['FeeSetup'],
+    }),
+    saveStructure: build.mutation({
+      query: (body) => ({ url: '/fees/structures', method: 'put', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['FeeSetup'],
+    }),
+    bulkStructures: build.mutation({
+      query: (body) => ({ url: '/fees/structures/bulk', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['FeeSetup'],
+    }),
+    deleteStructure: build.mutation({
+      query: (id) => ({ url: `/fees/structures/${id}`, method: 'delete' }),
+      transformResponse: unwrap,
+      invalidatesTags: ['FeeSetup'],
+    }),
+    transportFeeUpdate: build.mutation({
+      query: (body) => ({ url: '/fees/transport/bulk-update', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: (result, error, arg) => (arg.dryRun === false ? ['Students', 'Transport'] : []),
+    }),
+    feePolicies: build.query({
+      query: () => ({ url: '/fees/policies' }),
+      transformResponse: unwrap,
+      providesTags: ['FeeSetup'],
+    }),
+    updateFeePolicies: build.mutation({
+      query: (body) => ({ url: '/fees/policies', method: 'put', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['FeeSetup', 'Invoices'],
+    }),
+    generateFees: build.mutation({
+      query: (body) => ({ url: '/fees/generate', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: (result, error, arg) => (arg.dryRun === false ? ['Invoices'] : []),
+    }),
+    feeBatches: build.query({
+      query: () => ({ url: '/fees/batches' }),
+      transformResponse: unwrap,
+      providesTags: ['Invoices'],
+    }),
+    undoGeneration: build.mutation({
+      query: ({ id, reason }) => ({ url: `/fees/generate/${id}/undo`, method: 'post', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Invoices'],
+    }),
+    regenerateStudent: build.mutation({
+      query: (body) => ({ url: '/fees/generate/student', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: (result, error, arg) => (arg.dryRun === false ? ['Invoices'] : []),
+    }),
+    studentLedger: build.query({
+      query: ({ studentId, ...params }) => ({ url: `/fees/students/${studentId}/ledger`, params }),
+      transformResponse: unwrap,
+      providesTags: ['Invoices'],
+    }),
+    addExtraCharge: build.mutation({
+      query: (body) => ({ url: '/fees/extra-charges', method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Invoices'],
+    }),
+    addConcession: build.mutation({
+      query: ({ invoiceId, ...body }) => ({ url: `/fees/invoices/${invoiceId}/concessions`, method: 'post', data: body }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Invoices'],
+    }),
+    revokeConcession: build.mutation({
+      query: ({ id, reason }) => ({ url: `/fees/concessions/${id}/revoke`, method: 'post', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Invoices'],
+    }),
+    cancelInvoice: build.mutation({
+      query: ({ id, reason }) => ({ url: `/fees/invoices/${id}/cancel`, method: 'post', data: { reason } }),
+      transformResponse: unwrap,
+      invalidatesTags: ['Invoices'],
+    }),
   }),
 });
 
@@ -367,4 +462,23 @@ export const {
   useRestoreStudentMutation,
   useReportStudentMutation,
   useResolveReportMutation,
+  useFeeHeadsQuery,
+  useCreateFeeHeadMutation,
+  useUpdateFeeHeadMutation,
+  useFeeStructuresQuery,
+  useSaveStructureMutation,
+  useBulkStructuresMutation,
+  useDeleteStructureMutation,
+  useTransportFeeUpdateMutation,
+  useFeePoliciesQuery,
+  useUpdateFeePoliciesMutation,
+  useGenerateFeesMutation,
+  useFeeBatchesQuery,
+  useUndoGenerationMutation,
+  useRegenerateStudentMutation,
+  useStudentLedgerQuery,
+  useAddExtraChargeMutation,
+  useAddConcessionMutation,
+  useRevokeConcessionMutation,
+  useCancelInvoiceMutation,
 } = erpApi;

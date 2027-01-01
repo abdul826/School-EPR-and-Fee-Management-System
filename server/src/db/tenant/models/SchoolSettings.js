@@ -51,6 +51,22 @@ export const schoolSettingsSchema = new mongoose.Schema(
       admissionNoPrefix: { type: String, trim: true, uppercase: true, maxlength: 8 },
       timezone: { type: String, default: 'Asia/Kolkata' },
     },
+    // Fee rules are per school and audited on every change (ADR-018); nothing is hardcoded.
+    feePolicies: {
+      lateFee: {
+        enabled: { type: Boolean, default: false },
+        perDayPaise: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+        graceDays: { type: Number, default: 0, min: 0, max: 365 },
+        maxCapPaise: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+      },
+      midSessionAdmission: {
+        defaultPolicy: { type: String, enum: ['FULL_ANNUAL', 'REMAINING_MONTHS', 'PRORATED'], default: 'FULL_ANNUAL' },
+        headOverrides: {
+          type: [new mongoose.Schema({ feeHeadId: mongoose.Schema.Types.ObjectId, policy: { type: String, enum: ['FULL_ANNUAL', 'REMAINING_MONTHS', 'PRORATED'] } }, { _id: false })],
+          default: [],
+        },
+      },
+    },
   },
   { timestamps: true, collection: 'school_settings' }
 );

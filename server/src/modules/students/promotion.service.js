@@ -215,7 +215,7 @@ async function dependentRecordCounts(tenant, enrollmentIds) {
   const blocking = [];
   for (const [name, Model] of Object.entries(tenant.models)) {
     if (name === 'StudentEnrollment' || !Model.schema.path('enrollmentId')) continue;
-    const count = await Model.countDocuments({ enrollmentId: { $in: enrollmentIds } });
+    const count = await Model.countDocuments({ enrollmentId: { $in: enrollmentIds }, ...(Model.dependencyFilter?.() ?? {}) });
     if (count) blocking.push(`${count} ${Model.collection.name.replace(/_/g, ' ')}`);
   }
   return blocking;

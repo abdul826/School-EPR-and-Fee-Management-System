@@ -6,7 +6,7 @@ import { createTestContext, schoolInput } from './helpers/testContext.js';
 import { BrowserClient, createSchoolUser } from './helpers/http.js';
 
 /**
- * Authorization matrix (Phase 2 + Phase 3): every protected endpoint × every caller type.
+ * Authorization matrix (Phases 2-4): every protected endpoint × every caller type.
  * Expected values come from docs/implementation/05_ROLES_AND_PERMISSIONS.md.
  */
 const HOST_A = 'school-a.localhost';
@@ -136,6 +136,41 @@ const phase3 = [
 
 describe('Phase 3 authorization matrix (School A host)', () => {
   for (const [label, call, expected] of phase3) {
+    it(label, async () => {
+      const actual = {};
+      for (const caller of ALL) actual[caller] = (await call(callers[caller])).status;
+      expect(actual).toEqual(expected);
+    });
+  }
+});
+
+/** Phase 4 (fee engine): School Super Admin and School Admin only; everything else is refused before any money logic runs. */
+const phase4 = [
+  ['GET /fees/heads', (c) => c.get('/api/v1/fees/heads'), only(STAFF, 200)],
+  ['POST /fees/heads (invalid body)', (c) => c.post('/api/v1/fees/heads', {}), only(STAFF, 400)],
+  ['PATCH /fees/heads/:id', (c) => c.patch(`/api/v1/fees/heads/${NO_ID}`, { name: 'X' }), only(STAFF, 404)],
+  ['GET /fees/policies', (c) => c.get('/api/v1/fees/policies'), only(STAFF, 200)],
+  ['PUT /fees/policies (invalid body)', (c) => c.put('/api/v1/fees/policies', {}), only(STAFF, 400)],
+  ['GET /fees/structures', (c) => c.get('/api/v1/fees/structures'), only(STAFF, 200)],
+  ['PUT /fees/structures (invalid body)', (c) => c.put('/api/v1/fees/structures', {}), only(STAFF, 400)],
+  ['POST /fees/structures/bulk (invalid body)', (c) => c.post('/api/v1/fees/structures/bulk', {}), only(STAFF, 400)],
+  ['DELETE /fees/structures/:id', (c) => c.delete(`/api/v1/fees/structures/${NO_ID}`), only(STAFF, 404)],
+  ['POST /fees/transport/bulk-update (invalid body)', (c) => c.post('/api/v1/fees/transport/bulk-update', {}), only(STAFF, 400)],
+  ['POST /fees/generate (invalid body)', (c) => c.post('/api/v1/fees/generate', {}), only(STAFF, 400)],
+  ['POST /fees/generate/student (invalid body)', (c) => c.post('/api/v1/fees/generate/student', {}), only(STAFF, 400)],
+  ['POST /fees/generate/:id/undo', (c) => c.post(`/api/v1/fees/generate/${NO_ID}/undo`, {}), only(STAFF, 400)],
+  ['GET /fees/batches', (c) => c.get('/api/v1/fees/batches'), only(STAFF, 200)],
+  ['GET /fees/invoices', (c) => c.get('/api/v1/fees/invoices'), only(STAFF, 200)],
+  ['GET /fees/invoices/:id', (c) => c.get(`/api/v1/fees/invoices/${NO_ID}`), only(STAFF, 404)],
+  ['POST /fees/invoices/:id/concessions (invalid body)', (c) => c.post(`/api/v1/fees/invoices/${NO_ID}/concessions`, {}), only(STAFF, 400)],
+  ['POST /fees/invoices/:id/cancel (invalid body)', (c) => c.post(`/api/v1/fees/invoices/${NO_ID}/cancel`, {}), only(STAFF, 400)],
+  ['POST /fees/concessions/:id/revoke (invalid body)', (c) => c.post(`/api/v1/fees/concessions/${NO_ID}/revoke`, {}), only(STAFF, 400)],
+  ['POST /fees/extra-charges (invalid body)', (c) => c.post('/api/v1/fees/extra-charges', {}), only(STAFF, 400)],
+  ['GET /fees/students/:id/ledger', (c) => c.get(`/api/v1/fees/students/${NO_ID}/ledger`), only(STAFF, 404)],
+];
+
+describe('Phase 4 authorization matrix (School A host)', () => {
+  for (const [label, call, expected] of phase4) {
     it(label, async () => {
       const actual = {};
       for (const caller of ALL) actual[caller] = (await call(callers[caller])).status;
