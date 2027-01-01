@@ -9,6 +9,7 @@ import * as generation from './generation.service.js';
 import * as invoices from './invoices.service.js';
 import * as adjustments from './adjustments.service.js';
 import { regenerateStudent } from './regeneration.service.js';
+import { settleCredit } from '../payments/payments.service.js';
 import { bulkUpdateTransportFees } from './transportFees.service.js';
 
 /** Fee setup, generation and adjustments: School Super Admin and School Admin (roles matrix). */
@@ -56,7 +57,9 @@ export function feeRoutes(ctx) {
 
   router.post('/generate', async (req, res) => {
     const result = await generation.generateFees(ctx, req.tenant, req.auth, req.body, requestMeta(req));
-    res.status(result.dryRun ? 200 : 201).json({ success: true, data: result });
+    // New bills are settled from advance credit right away; a failure here must not undo the generation.
+    const credit = result.dryRun ? null : await settleCredit(ctx, req.tenant, req.auth, {}, requestMeta(req)).catch(() => ({ settled: 0 }));
+    res.status(result.dryRun ? 200 : 201).json({ success: true, data: credit ? { ...result, creditSettled: credit.settled } : result });
   });
   router.get('/batches', async (req, res) => {
     res.json({ success: true, data: await generation.listBatches(req.tenant) });
@@ -86,7 +89,8 @@ export function feeRoutes(ctx) {
   });
   router.post('/generate/student', async (req, res) => {
     const result = await regenerateStudent(ctx, req.tenant, req.auth, req.body, requestMeta(req));
-    res.status(result.dryRun ? 200 : 201).json({ success: true, data: result });
+    const credit = result.dryRun ? null : await settleCredit(ctx, req.tenant, req.auth, { studentId: result.studentId }, requestMeta(req)).catch(() => ({ settled: 0 }));
+    res.status(result.dryRun ? 200 : 201).json({ success: true, data: credit ? { ...result, creditSettled: credit.settled } : result });
   });
   router.get('/students/:studentId/ledger', async (req, res) => {
     res.json({ success: true, data: await invoices.getStudentLedger(req.tenant, req.params.studentId, req.query) });

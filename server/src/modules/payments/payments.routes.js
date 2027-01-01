@@ -27,6 +27,15 @@ export function paymentRoutes(ctx) {
   router.get('/student/:studentId/credit-ledger', async (req, res) => {
     res.json({ success: true, data: await payments.getCreditLedger(req.tenant, req.params.studentId) });
   });
+  router.post('/:id/void', async (req, res) => {
+    res.json({ success: true, data: await payments.voidPayment(ctx, req.tenant, req.auth, req.params.id, req.body, requestMeta(req)) });
+  });
+  router.post('/:id/cheque/clear', async (req, res) => {
+    res.json({ success: true, data: await payments.clearCheque(ctx, req.tenant, req.auth, req.params.id, req.body, requestMeta(req)) });
+  });
+  router.post('/:id/cheque/bounce', async (req, res) => {
+    res.json({ success: true, data: await payments.bounceCheque(req.tenant, req.auth, req.params.id, req.body, requestMeta(req)) });
+  });
   router.get('/:id', async (req, res) => {
     res.json({ success: true, data: await payments.getPayment(req.tenant, req.params.id) });
   });

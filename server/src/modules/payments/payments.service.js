@@ -275,6 +275,156 @@ export async function collectPayment(ctx, tenant, actor, input, idempotencyKey, 
   });
 }
 
+// ---------- void, cheque clearance, credit settlement ----------
+
+const reasonSchema = z.object({ reason: z.string().trim().min(3, 'Enter a reason').max(300) });
+const clearSchema = z.object({ clearedDate: isoDate.optional(), upTo: z.string().regex(PERIOD_PATTERN).optional() });
+
+async function loadPayment(tenant, id) {
+  if (!OBJECT_ID_PATTERN.test(String(id))) throw Errors.notFound('Payment not found');
+  const payment = await tenant.models.Payment.findById(id).lean();
+  if (!payment) throw Errors.notFound('Payment not found');
+  return payment;
+}
+
+/**
+ * Void (FR-026): the payment stays on record as VOIDED and everything it did is reversed in one transaction:
+ * bills get their balance back (and lose the late fee this payment froze onto them), the advance-credit wallet is
+ * corrected with REVERSED ledger entries, and the receipt is stamped VOID. Payments on the same bills must be
+ * voided newest first; credit that was already spent cannot be taken back.
+ */
+export async function voidPayment(ctx, tenant, actor, id, input, meta) {
+  const { reason } = parseWith(reasonSchema, input);
+  const payment = await loadPayment(tenant, id);
+  if (payment.status !== 'SUCCESS') throw Errors.conflict(payment.status === 'VOIDED' ? 'This payment is already voided' : 'Only a completed payment can be voided');
+  const { Payment, FeeInvoice, Student, CreditLedger, Receipt } = tenant.models;
+
+  const invoiceIds = payment.allocations.map((a) => a.invoiceId);
+  if (invoiceIds.length && (await Payment.exists({ _id: { $gt: payment._id }, status: 'SUCCESS', 'allocations.invoiceId': { $in: invoiceIds } }))) {
+    throw new AppError(409, 'VOID_BLOCKED', 'A later payment was made against the same bills. Void the later payment first.');
+  }
+
+  const now = new Date();
+  await withTransaction(ctx, async (session) => {
+    const claimed = await Payment.updateOne({ _id: payment._id, status: 'SUCCESS' }, { $set: { status: 'VOIDED', void: { at: now, by: actor.userId, reason } } }, { session });
+    if (claimed.modifiedCount !== 1) throw Errors.conflict('This payment is already voided');
+
+    for (const a of payment.allocations) {
+      const invoice = await FeeInvoice.findById(a.invoiceId).session(session).lean();
+      if (!invoice) continue;
+      const paidPaise = invoice.paidPaise - a.appliedPaise;
+      const balancePaise = invoice.balancePaise + a.appliedPaise - a.lateFeeAddedPaise;
+      if (paidPaise < 0 || balancePaise < 0) throw Errors.conflict('A bill changed after this payment, so it cannot be voided automatically');
+      const res = await FeeInvoice.updateOne(
+        { _id: invoice._id, version: invoice.version ?? 0 },
+        {
+          $set: {
+            paidPaise,
+            balancePaise,
+            grossPaise: invoice.grossPaise - a.lateFeeAddedPaise,
+            netPaise: invoice.netPaise - a.lateFeeAddedPaise,
+            status: statusOf(paidPaise, balancePaise),
+            ...(a.lateFeeAddedPaise > 0 ? { lateFeeFrozen: false } : {}),
+          },
+          ...(a.lateFeeAddedPaise > 0 ? { $pull: { lines: { type: 'LATE_FEE' } } } : {}),
+          $inc: { version: 1 },
+        },
+        { session }
+      );
+      if (res.modifiedCount !== 1) throw Errors.conflict('A bill was changed at the same moment. Please try again.');
+    }
+
+    const student = await Student.findById(payment.studentId, { creditBalancePaise: 1 }).session(session).lean();
+    const before = student?.creditBalancePaise ?? 0;
+    if (before < payment.creditAddedPaise) throw new AppError(409, 'VOID_BLOCKED', 'The advance credit from this payment has already been used. Void the payments that used it first.');
+    const delta = payment.creditUsedPaise - payment.creditAddedPaise;
+    if (delta !== 0) {
+      const moved = await Student.updateOne({ _id: payment.studentId, creditBalancePaise: before }, { $inc: { creditBalancePaise: delta } }, { session });
+      if (moved.modifiedCount !== 1) throw Errors.conflict('The advance credit changed at the same moment. Please try again.');
+    }
+    let balance = before;
+    const entries = [];
+    if (payment.creditAddedPaise > 0) entries.push({ amountPaise: payment.creditAddedPaise, balanceAfterPaise: (balance -= payment.creditAddedPaise), note: 'Credit from a voided payment removed' });
+    if (payment.creditUsedPaise > 0) entries.push({ amountPaise: payment.creditUsedPaise, balanceAfterPaise: (balance += payment.creditUsedPaise), note: 'Credit used by a voided payment restored' });
+    if (entries.length) await CreditLedger.insertMany(entries.map((e) => ({ ...e, type: 'REVERSED', studentId: payment.studentId, paymentId: payment._id, createdBy: actor.userId })), { session });
+    if (payment.receiptId) await Receipt.updateOne({ _id: payment.receiptId }, { $set: { status: 'VOID', voidedAt: now } }, { session });
+  });
+  await auditTenant(tenant, meta, { action: 'PAYMENT_VOIDED', actorId: actor.userId, actorRole: actor.role, entityType: 'Payment', entityId: payment._id, reason, metadata: { studentId: String(payment.studentId), amountPaise: payment.amountPaise, receiptNo: payment.receiptNo, creditAddedPaise: payment.creditAddedPaise, creditUsedPaise: payment.creditUsedPaise } });
+  return paymentView(await Payment.findById(payment._id).lean());
+}
+
+/** A cheque has cleared: now it is applied FIFO like cash, on the clearance date, and the receipt is issued (Q-05, ADR-019). */
+export async function clearCheque(ctx, tenant, actor, id, input, meta) {
+  const data = parseWith(clearSchema, input ?? {});
+  const today = todayIST();
+  const clearedDate = data.clearedDate ?? today;
+  if (clearedDate > today) throw Errors.validation([{ path: 'clearedDate', message: 'The clearance date cannot be in the future' }]);
+  const payment = await loadPayment(tenant, id);
+  if (payment.method !== 'CHEQUE' || payment.status !== 'PENDING_CLEARANCE') throw Errors.conflict('Only a cheque that is waiting for clearance can be cleared');
+
+  const year = await resolveYear(tenant);
+  const studentContext = await loadContext(tenant, payment.studentId, year);
+  const { student } = studentContext;
+  const policies = await getFeePolicies(tenant);
+  const open = await openInvoices(tenant, student._id);
+  const dueNow = open.filter((i) => i.billingPeriod <= (data.upTo ?? clearedDate.slice(0, 7)));
+  const plan = planAllocation({ invoices: dueNow, cashPaise: payment.amountPaise, creditPaise: student.creditBalancePaise ?? 0, lateFeePolicy: policies.lateFee, paymentDate: clearedDate });
+  const result = await withTransaction(ctx, async (session) => {
+    const claimed = await tenant.models.Payment.findOneAndUpdate(
+      { _id: payment._id, status: 'PENDING_CLEARANCE' },
+      { $set: { paymentDate: clearedDate, clearedAt: new Date(), clearedBy: actor.userId } },
+      { session, returnDocument: 'after' }
+    ).lean();
+    if (!claimed) throw Errors.conflict('This cheque was already cleared or bounced');
+    return settleInTransaction(tenant, session, { payment: claimed, plan, student, year, studentContext, actor, open, policies });
+  });
+  await auditTenant(tenant, meta, { action: 'CHEQUE_CLEARED', actorId: actor.userId, actorRole: actor.role, entityType: 'Payment', entityId: payment._id, metadata: { studentId: String(student._id), amountPaise: payment.amountPaise, receiptNo: result.receiptNo, clearedDate, creditAddedPaise: plan.creditAddedPaise } });
+  return { payment: paymentView(await tenant.models.Payment.findById(payment._id).lean()), receiptId: String(result.receipt._id), balanceDuePaise: result.outstandingAfter };
+}
+
+/** A bounced cheque changes nothing on the bills; it is only marked (Q-05). */
+export async function bounceCheque(tenant, actor, id, input, meta) {
+  const { reason } = parseWith(reasonSchema, input);
+  const payment = await loadPayment(tenant, id);
+  if (payment.method !== 'CHEQUE' || payment.status !== 'PENDING_CLEARANCE') throw Errors.conflict('Only a cheque that is waiting for clearance can be marked as bounced');
+  const done = await tenant.models.Payment.updateOne({ _id: payment._id, status: 'PENDING_CLEARANCE' }, { $set: { status: 'BOUNCED', bounce: { at: new Date(), by: actor.userId, reason } } });
+  if (done.modifiedCount !== 1) throw Errors.conflict('This cheque was already cleared or bounced');
+  await auditTenant(tenant, meta, { action: 'CHEQUE_BOUNCED', actorId: actor.userId, actorRole: actor.role, entityType: 'Payment', entityId: payment._id, reason, metadata: { studentId: String(payment.studentId), amountPaise: payment.amountPaise, cheque: payment.cheque?.number } });
+  return paymentView(await tenant.models.Payment.findById(payment._id).lean());
+}
+
+/**
+ * Advance credit settles the dues that are already payable (up to the current month) by itself, for one student
+ * or for everyone who holds credit. A settlement is a CREDIT payment with its own receipt, so it is traceable and can be voided.
+ * Called after fees are generated; returns how many students were settled.
+ */
+export async function settleCredit(ctx, tenant, actor, { studentId } = {}, meta) {
+  const holders = await tenant.models.Student.find({ creditBalancePaise: { $gt: 0 }, deletedAt: null, ...(studentId ? { _id: studentId } : {}) }, { _id: 1 }).lean();
+  if (!holders.length) return { settled: 0 };
+  const year = await resolveYear(tenant);
+  const policies = await getFeePolicies(tenant);
+  const today = todayIST();
+  let settled = 0;
+  for (const holder of holders) {
+    const studentContext = await loadContext(tenant, holder._id, year);
+    const { student } = studentContext;
+    const open = await openInvoices(tenant, student._id);
+    const plan = planAllocation({ invoices: open.filter((i) => i.billingPeriod <= today.slice(0, 7)), cashPaise: 0, creditPaise: student.creditBalancePaise ?? 0, lateFeePolicy: policies.lateFee, paymentDate: today });
+    if (!plan.allocations.length) continue;
+    try {
+      const paymentId = await withTransaction(ctx, async (session) => {
+        const [payment] = await tenant.models.Payment.create([newPayment({ studentId: student._id, method: 'CREDIT', amountPaise: 0, paymentDate: today, note: 'Advance credit applied automatically' }, actor, year, { status: 'SUCCESS' })], { session });
+        await settleInTransaction(tenant, session, { payment: payment.toObject(), plan, student, year, studentContext, actor, open, policies });
+        return payment._id;
+      });
+      settled += 1;
+      await auditTenant(tenant, meta, { action: 'CREDIT_SETTLED', actorId: actor.userId, actorRole: actor.role, entityType: 'Payment', entityId: paymentId, metadata: { studentId: String(student._id), creditUsedPaise: plan.creditUsedPaise } });
+    } catch (err) {
+      if (err?.statusCode !== 409 && err?.status !== 409) throw err; // a concurrent change: the next run settles it
+    }
+  }
+  return { settled };
+}
 // ---------- reading ----------
 
 export async function getPayment(tenant, id) {
