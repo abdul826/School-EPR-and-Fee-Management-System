@@ -3,6 +3,7 @@ import { requestMeta } from '../../lib/audit.js';
 import { csrfProtection } from '../../auth/csrf.js';
 import { authenticate, requireRole } from '../../middleware/authenticate.js';
 import * as payments from './payments.service.js';
+import { buildReceiptPdf } from './receiptPdf.js';
 
 const STAFF = ['SCHOOL_SUPER_ADMIN', 'SCHOOL_ADMIN'];
 
@@ -14,6 +15,9 @@ export function paymentRoutes(ctx) {
   router.post('/collect', async (req, res) => {
     const result = await payments.collectPayment(ctx, req.tenant, req.auth, req.body, req.get('idempotency-key'), requestMeta(req));
     res.status(result.replayed ? 200 : 201).json({ success: true, data: result });
+  });
+  router.get('/upi-qr', async (req, res) => {
+    res.json({ success: true, data: await payments.upiLink(req.tenant, { studentId: req.query.studentId, amountPaise: req.query.amountPaise }) });
   });
   router.get('/settings', async (req, res) => {
     res.json({ success: true, data: await payments.getPaymentSettings(req.tenant) });
@@ -43,12 +47,28 @@ export function paymentRoutes(ctx) {
   return router;
 }
 
-/** Printable receipts (staff only here; the public QR check comes with the PDF). */
+const verifyUrlOf = (req, token) => `${req.protocol}://${req.get('host')}/verify/${token}`;
+
+/** Receipts for staff: data for the print page, and the Half-A4 PDF. */
 export function receiptRoutes(ctx) {
   const router = Router();
   router.use(csrfProtection(), authenticate(ctx), requireRole(...STAFF));
   router.get('/:id', async (req, res) => {
-    res.json({ success: true, data: await payments.getReceipt(req.tenant, req.params.id) });
+    res.json({ success: true, data: await payments.getReceipt(req.tenant, req.params.id, ctx.config.auth.schoolSecret) });
+  });
+  router.get('/:id/pdf', async (req, res) => {
+    const receipt = await payments.loadReceipt(req.tenant, req.params.id);
+    const pdf = await buildReceiptPdf({ receipt, verifyUrl: verifyUrlOf(req, (await payments.getReceipt(req.tenant, req.params.id, ctx.config.auth.schoolSecret)).verifyToken) });
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${receipt.receiptNo}.pdf"`, 'Cache-Control': 'private, no-store' }).send(pdf);
+  });
+  return router;
+}
+
+/** Anonymous check of a receipt from its QR code. */
+export function publicReceiptRoutes(ctx) {
+  const router = Router();
+  router.get('/verify/:token', async (req, res) => {
+    res.set('Cache-Control', 'no-store').json({ success: true, data: await payments.verifyReceipt(req.tenant, ctx.config.auth.schoolSecret, req.params.token) });
   });
   return router;
 }

@@ -21,7 +21,7 @@ import { certificateRoutes, recycleBinRoutes, studentRoutes } from './modules/st
 import { accessRoutes } from './modules/access/access.routes.js';
 import { promotionRoutes } from './modules/students/promotion.routes.js';
 import { feeRoutes } from './modules/fees/fees.routes.js';
-import { paymentRoutes, receiptRoutes } from './modules/payments/payments.routes.js';
+import { paymentRoutes, publicReceiptRoutes, receiptRoutes } from './modules/payments/payments.routes.js';
 
 /** Allows configured origins plus `<base>` / `<slug>.<base>` (https only in production). */
 export function buildOriginChecker({ origins, baseDomain, isProduction }) {
@@ -91,6 +91,7 @@ export function createApp(ctx) {
   tenantScoped.use('/tenant', tenantRoutes());
   tenantScoped.use('/auth', authRoutes(ctx));
   tenantScoped.use('/office-logins', officeLoginRoutes(ctx));
+  tenantScoped.use('/public/receipts', publicReceiptRoutes(ctx));
   tenantScoped.use('/public', publicRoutes(ctx));
   tenantScoped.use('/admissions', admissionRoutes(ctx));
   tenantScoped.use('/staff', staffRoutes(ctx));

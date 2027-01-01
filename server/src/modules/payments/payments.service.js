@@ -11,6 +11,7 @@ import { withTransaction } from '../../lib/transaction.js';
 import { nextSequence } from '../../db/tenant/models/Counter.js';
 import { getFeePolicies } from '../fees/feePolicies.service.js';
 import { resolveYear } from '../fees/generation.service.js';
+import { readReceiptToken, receiptToken } from './receiptToken.js';
 
 const DAY_MS = 86_400_000;
 
@@ -455,11 +456,41 @@ export async function getCreditLedger(tenant, studentId) {
 
 export const receiptView = (r) => ({ id: String(r._id), receiptNo: r.receiptNo, receiptSerial: r.receiptSerial, paymentId: String(r.paymentId), studentId: String(r.studentId), status: r.status, issuedAt: r.issuedAt, snapshot: r.snapshot });
 
-export async function getReceipt(tenant, id) {
+export async function loadReceipt(tenant, id) {
   if (!OBJECT_ID_PATTERN.test(String(id))) throw Errors.notFound('Receipt not found');
   const receipt = await tenant.models.Receipt.findById(id).lean();
   if (!receipt) throw Errors.notFound('Receipt not found');
-  return receiptView(receipt);
+  return receipt;
+}
+
+/** The receipt with the signed token that its QR code carries. */
+export async function getReceipt(tenant, id, secret) {
+  const receipt = await loadReceipt(tenant, id);
+  return { ...receiptView(receipt), verifyToken: receiptToken(secret, receipt._id) };
+}
+
+/** Public check behind the QR code: says only whether the receipt is genuine and its basic facts (no student details). */
+export async function verifyReceipt(tenant, secret, token) {
+  const id = readReceiptToken(secret, token);
+  const receipt = id ? await tenant.models.Receipt.findById(id).lean() : null;
+  if (!receipt) throw Errors.notFound('This receipt could not be verified');
+  const s = receipt.snapshot;
+  return { valid: receipt.status === 'VALID', status: receipt.status, receiptNo: receipt.receiptNo, paymentDate: s.paymentDate, amountPaise: s.method === 'CREDIT' ? s.creditUsedPaise : s.amountPaise, method: s.method, schoolName: s.school?.name ?? null };
+}
+
+// ---------- UPI QR ----------
+
+/** `upi://pay` link for the chosen amount, from the school's own UPI ID (Settings), or null when none is set. */
+export async function upiLink(tenant, { studentId, amountPaise }) {
+  const amount = Number(amountPaise);
+  if (!Number.isSafeInteger(amount) || amount < 1) throw Errors.validation([{ path: 'amountPaise', message: 'Enter the amount' }]);
+  const student = OBJECT_ID_PATTERN.test(String(studentId)) ? await tenant.models.Student.findOne({ _id: studentId, deletedAt: null }, { admissionNo: 1 }).lean() : null;
+  if (!student) throw Errors.notFound('Student not found');
+  const settings = await getPaymentSettings(tenant);
+  if (!settings.upiVpa) return { configured: false, uri: null };
+  // The UPI ID is validated to letters, digits and . _ - @, so it goes in as is; the free text is percent-encoded.
+  const uri = `upi://pay?pa=${settings.upiVpa}&pn=${encodeURIComponent(settings.upiPayeeName ?? 'School')}&am=${(amount / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Fee ${student.admissionNo}`)}`;
+  return { configured: true, uri, payee: settings.upiPayeeName ?? null };
 }
 
 // ---------- payment settings (UPI QR payee, receipt prefix) ----------

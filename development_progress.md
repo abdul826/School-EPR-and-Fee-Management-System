@@ -80,7 +80,7 @@ Milestones (planned 2027-01-01): M5.1 payment engine (cash / UPI, FIFO, credit w
 |---|---|---|
 | M5.1 Payments: Cash / UPI collect with `Idempotency-Key`, FIFO oldest-first, advance-credit wallet (append-only ledger) used first and topped up by surplus, late fee of the payment date frozen onto the bill, backdating, numbered immutable receipts, payment settings (UPI ID, receipt prefix) | Completed | 333 server tests |
 | M5.2 Void (bills, late fee, credit and receipt reversed; newest first), cheque record / clear / bounce (applied only on clearance), advance credit auto-settles new bills after generation (CREDIT payment with receipt) | Completed | 342 server tests |
-| M5.3 Receipt PDF + QR verification + UPI QR | Planned | |
+| M5.3 Half-A4 receipt PDF (PDFKit, QR, settlement breakdown, VOID watermark), signed QR token with public non-PII verification, UPI payment link from the school's own UPI ID | Completed | 350 server tests; qrcode 1.5 |
 | M5.4 Reports | Planned | |
 | M5.5 Client Collect Fee + receipt page | Planned | |
 | M5.6 Client Reports | Planned | |
