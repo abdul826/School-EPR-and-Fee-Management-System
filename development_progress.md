@@ -86,6 +86,10 @@ All 12 decisions recorded (roadmap Â§"Business Decisions", PRD Â§4, ADR-016�
 | Production WhatsApp (school-owned WABA) | Deferred (Q-12) â€” sandbox only |
 | `Undo Services` | Decided (Q-02, ADR-027) â€” undo a Promote Class batch; built in Phase 3 |
 
+## Working agreements
+- Git: personal account abdul826 only; work on a phase branch, push only with the owner's approval, merge through a GitHub PR.
+- **SETUP_GUIDE.md** (clone + setup + run, beginner steps in Hinglish) is updated in every phase (new setup steps, new features in the table, version history) and pushed with that phase's branch.
+
 ## Known limitations (current)
 - Staff Console pages are honest placeholders ("planned for Phase N"); no fake data is displayed.
 - The client uses `react-router@7` because `react-router@8` requires React 19 (React 18 is mandated).

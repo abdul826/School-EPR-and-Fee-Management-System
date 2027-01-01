@@ -1,0 +1,192 @@
+# SETUP_GUIDE — Project apne laptop par clone karke chalane ka step-by-step guide
+
+> Ye guide **beginner ke liye** hai. Har phase ke baad is file ko update kiya jaata hai (neeche "Kya-kya chalta hai" aur "Version history" dekho).
+> Last updated: **Phase 5 start (2027-01-01)** · Code version: `main` after Phase 4.
+
+Ek baat pehle samajh lo: GitHub par sirf **code** jaata hai. Demo school, students, bills jaisa **data** us laptop ke Docker mein rehta hai jis par banaya gaya. Naye laptop par database **khaali** hoga (Part D mein nayi school banti hai).
+
+---
+
+## Part A — Ek baar install karne wali cheezein (Windows)
+
+**Step 1: Git**
+1. https://git-scm.com/download/win se installer download karke install karo (har screen par Next).
+2. Naya **PowerShell** kholo (Start → "PowerShell") aur check karo: `git --version`
+
+**Step 2: Node.js**
+1. https://nodejs.org se **LTS** installer download karke install karo (default options).
+2. PowerShell band karke **naya** kholo: `node --version` aur `npm --version`. Node **20.19 ya upar** hona chahiye.
+
+**Step 3: Docker Desktop**
+1. https://www.docker.com/products/docker-desktop se Windows installer download karke install karo ("Use WSL 2" tick rehne do). Zarurat ho to computer restart karo.
+2. Start menu se **Docker Desktop** kholo. Neeche left mein **"Engine running"** (green) aane tak wait karo.
+3. Check: `docker --version`
+
+Docker Desktop project chalate waqt **hamesha khula** hona chahiye (ye MongoDB aur Redis chalata hai).
+
+**Step 4 (optional): VS Code** — https://code.visualstudio.com
+
+---
+
+## Part B — Project clone karo
+
+**Step 5: Folder chuno.** `C:\Projects` jaisa simple folder. **OneDrive ke andar mat rakho.**
+```powershell
+mkdir C:\Projects
+cd C:\Projects
+```
+
+**Step 6: Git ko apna personal account batao**
+```powershell
+git config --global user.name "Abdul Rahman"
+git config --global user.email "abdulrehmankhan5000@gmail.com"
+```
+
+**Step 7: Clone**
+```powershell
+git clone https://github.com/abdul826/School-EPR-and-Fee-Management-System.git
+cd School-EPR-and-Fee-Management-System
+git log --oneline -3
+```
+Browser popup aaye to **sirf apne personal `abdul826` account** se sign-in karo (office ka koi account nahi).
+
+---
+
+## Part C — Setup
+
+**Step 8: Libraries install karo — sirf ROOT folder mein** (jahan `package.json` aur `docker-compose.yml` dikhte hain). `server` ya `client` mein alag se nahi.
+```powershell
+npm install
+```
+(2–5 minute. Warnings theek hain; sirf `npm error` problem hai.)
+
+**Step 9: Database start karo (Docker khula hona chahiye)**
+```powershell
+npm run infra:up
+docker ps
+```
+Dono containers (`school-erp-mongo`, `school-erp-redis`) `Up ... (healthy)` dikhne chahiye.
+
+**Step 10: Secret settings file `server\.env` banao** (ye file GitHub par nahi hoti, har laptop par banani padti hai)
+1. Template copy: `Copy-Item server\.env.example server\.env`
+2. **Do alag secrets** banao (command **do baar** chalao, alag output aayega):
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+   ```
+3. `code server\.env` se file kholo aur ye do lines bharo (dono **alag**, `=` ke baad koi space nahi):
+   ```
+   JWT_SCHOOL_SECRET=<pehla secret>
+   JWT_PLATFORM_SECRET=<doosra secret>
+   ```
+4. Save (Ctrl+S). Baaki lines waisi hi rehne do.
+
+> Optional (Phase 5 se): school ka UPI ID **Settings** se school ke andar set hota hai, `.env` mein nahi.
+
+---
+
+## Part D — Pehla login banana (database khaali hai)
+
+**Step 11: Platform admin (poore software ka owner)**
+```powershell
+npm run platform:create-admin -w server -- --name "Abdul Rahman" --email abdulrehmankhan5000@gmail.com
+```
+Password poochega: **kam se kam 10 characters, letter + digit dono** (jaise `MyPlatform2027x`). Yaad rakho.
+
+**Step 12: Pehla school**
+```powershell
+npm run tenant:create -w server -- --slug demo-school --name "Demo Public School" --admin-name "Demo Owner" --admin-email owner@demo-school.test
+```
+`slug` = chhote letters aur `-`. Password (temporary, 10+ chars, letter+digit) poochega, pehle login par badalna padega.
+
+---
+
+## Part E — Application chalao (2 terminal)
+
+**Step 13: Terminal 1 — API server**
+```powershell
+cd C:\Projects\School-EPR-and-Fee-Management-System
+npm run dev:server
+```
+Server start hone ki line aane tak wait karo. Band mat karna.
+
+**Step 14: Terminal 2 — Website** (naya PowerShell window)
+```powershell
+cd C:\Projects\School-EPR-and-Fee-Management-System
+npm run dev:client
+```
+`Local: http://localhost:5173/` dikhna chahiye. Chalta rehne do.
+
+**Step 15: Browser (Chrome ya Edge)**
+
+| Kya | Address |
+|---|---|
+| School ki public site | http://demo-school.localhost:5173 |
+| School login | http://demo-school.localhost:5173/login |
+| Platform console (owner) | http://platform.localhost:5173 |
+
+Address mein **school ka slug + `.localhost`** zaroori hai (sirf `localhost:5173` par school nahi khulta).
+
+**Step 16: School mein login** — `owner@demo-school.test` + temporary password → naya password set karo → console khulega.
+
+**Step 17: School ko use karne layak banao** (console ke andar)
+1. **Settings → Academic setup:** session (jaise 2026) aur classes add karo.
+2. **Teachers / Transport** (optional): teachers, buses, stoppages.
+3. **Students → Add student** (ya Import).
+4. **Fee Setup:** fee heads → Bulk setup (class-wise fees).
+5. **Settings → Fee policies** (late fee, mid-session rule).
+6. **Fee Generation:** month range chuno → Preview → Generate.
+7. **Students → kisi student ko kholo → Fees section:** bills, extra charge, write-off.
+
+**Step 18: Platform console** — `http://platform.localhost:5173` par Step 11 ke email/password se login; yahan se naye schools bante hain.
+
+---
+
+## Roz ka kaam
+
+- **Band karna:** dono terminals mein `Ctrl + C`. Data bacha rehta hai. Database band karna ho: `npm run infra:down` (data phir bhi bacha rehta hai).
+- **Dobara chalana:** Docker Desktop kholo → `npm run infra:up` → Terminal 1 `npm run dev:server` → Terminal 2 `npm run dev:client`. (Step 8–12 dubara nahi.)
+- **Naya code laana:**
+  ```powershell
+  git checkout main
+  git pull
+  npm install
+  npm run tenant:sync-indexes -w server
+  ```
+  (`tenant:sync-indexes` naye database indexes banata hai; har naye phase ke baad chalana safe hai.)
+- **Tests:** Docker chalu hone par `npm test` (4–5 minute).
+
+---
+
+## Agar kuch galat ho
+
+| Problem | Kya karein |
+|---|---|
+| `docker: error during connect` / `infra:up` fail | Docker Desktop khula hai aur "Engine running" hai? Nahi to kholo, 1 minute wait karo. |
+| `port 27017 / 6379 already in use` | Laptop par pehle se MongoDB/Redis chal raha hai. Use band/uninstall karo. |
+| Server start par `JWT_SCHOOL_SECRET ... at least 32 characters` | `server\.env` mein secrets nahi/chhote hain. Step 10 dekho. |
+| `JWT_SCHOOL_SECRET and JWT_PLATFORM_SECRET must be different` | Dono mein same secret hai. Alag daalo. |
+| "We could not load your school" / `502` / `ECONNREFUSED 127.0.0.1:5000` | Terminal 1 (API) chal raha hai? Slug sahi hai? Thodi der wait karo (restart ho sakta hai). |
+| `Port 5173 is already in use` | Pehla website terminal khula hai; usme `Ctrl+C`. |
+| `demo-school.localhost` nahi khulta | Chrome/Edge use karo; `http://` likho. |
+| Login "invalid credentials" | Slug/email galat. 5 galat passwords par account 15 minute lock hota hai. |
+
+**Mac:** Terminal, `brew install git node`, Docker Desktop for Mac. `Copy-Item server\.env.example server\.env` ki jagah `cp server/.env.example server/.env`, aur `\` ki jagah `/`. Baaki commands same.
+
+---
+
+## Kya-kya chalta hai (phase ke hisaab se — har phase ke baad update hota hai)
+
+| Phase | Ready features |
+|---|---|
+| 1 | Multi-school foundation (har school ka alag database), console shell |
+| 2 | Login (email/mobile), forced password change, Office Logins, public website + Apply for Admission, Admissions queue, Platform console |
+| 3 | Academic setup, Teachers/Staff, Transport, Students (import/export, promote + Undo Services, Mark Left/TC, Bonafide, Recycle Bin, ID cards, parent/teacher logins) |
+| 4 | Fee Setup, Fee policies, Fee Generation (+Undo), student Fees section (extra charge, write-off, regenerate) |
+| 5 | *(ban raha hai)* Collect Fee, receipts, Advance Credit, reports |
+| 6–9 | Planned: Razorpay test mode, attendance/exams/timetable, analytics/WhatsApp, backup/PWA |
+
+## Version history
+
+| Date | Phase | Badlav |
+|---|---|---|
+| 2027-01-01 | 5 start | Pehla version: clone + setup + run guide; `tenant:sync-indexes` step add kiya |
