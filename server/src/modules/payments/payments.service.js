@@ -1,0 +1,354 @@
+import crypto from 'node:crypto';
+import mongoose from 'mongoose';
+import { z } from 'zod';
+import { AppError, Errors } from '../../lib/errors.js';
+import { auditTenant } from '../../lib/audit.js';
+import { PERIOD_PATTERN, computeLateFee } from '../../lib/billing.js';
+import { isoDate, objectId, optionalText, requiredText, todayIST } from '../../lib/fields.js';
+import { positivePaise, sum } from '../../lib/money.js';
+import { OBJECT_ID_PATTERN, parseWith } from '../../lib/validate.js';
+import { withTransaction } from '../../lib/transaction.js';
+import { nextSequence } from '../../db/tenant/models/Counter.js';
+import { getFeePolicies } from '../fees/feePolicies.service.js';
+import { resolveYear } from '../fees/generation.service.js';
+
+const DAY_MS = 86_400_000;
+
+export const paymentSettingsView = (p = {}) => ({ upiVpa: p.upiVpa ?? null, upiPayeeName: p.upiPayeeName ?? null, receiptPrefix: p.receiptPrefix ?? 'RCP' });
+
+const statusOf = (paidPaise, balancePaise) => (balancePaise === 0 ? 'PAID' : paidPaise > 0 ? 'PARTIAL' : 'UNPAID');
+
+/**
+ * FIFO allocation (FR-022). The credit wallet is used first, then the cash received; the oldest dues are settled
+ * first. Any cash left over becomes advance credit. A bill's late fee is frozen onto it by the payment that
+ * first settles it (computed on the payment date), so a backdated payment gets the late fee of that date.
+ * Pure: no database access.
+ */
+export function planAllocation({ invoices, cashPaise, creditPaise, lateFeePolicy, paymentDate }) {
+  let pool = cashPaise + creditPaise;
+  const allocations = [];
+  for (const invoice of invoices) {
+    if (pool <= 0) break;
+    const lateFeePaise = invoice.lateFeeFrozen ? 0 : computeLateFee({ policy: lateFeePolicy, dueDate: invoice.dueDate, balancePaise: invoice.balancePaise, asOf: paymentDate }).lateFeePaise;
+    const due = invoice.balancePaise + lateFeePaise;
+    const appliedPaise = Math.min(due, pool);
+    if (appliedPaise <= 0) continue;
+    pool -= appliedPaise;
+    allocations.push({ invoice, lateFeeAddedPaise: lateFeePaise, appliedPaise, balanceAfterPaise: due - appliedPaise });
+  }
+  const totalApplied = sum(allocations.map((a) => a.appliedPaise));
+  const creditUsedPaise = Math.min(creditPaise, totalApplied);
+  const creditAddedPaise = cashPaise - (totalApplied - creditUsedPaise);
+  return { allocations, totalApplied, creditUsedPaise, creditAddedPaise };
+}
+
+// ---------- idempotency (ADR-009) ----------
+
+const hashOf = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+async function claimKey(tenant, key, scope, requestHash) {
+  const { IdempotencyKey } = tenant.models;
+  try {
+    await IdempotencyKey.create({ key, scope, requestHash, expiresAt: new Date(Date.now() + 2 * DAY_MS) });
+    return { claimed: true };
+  } catch (err) {
+    if (err?.code !== 11000) throw err;
+  }
+  const existing = await IdempotencyKey.findOne({ key, scope }).lean();
+  if (!existing) return claimKey(tenant, key, scope, requestHash);
+  if (existing.requestHash !== requestHash) throw new AppError(422, 'IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was already used for a different request');
+  if (existing.status === 'DONE') return { claimed: false, response: existing.response };
+  throw new AppError(409, 'REQUEST_IN_PROGRESS', 'The same request is still being processed. Please wait a moment.');
+}
+
+/** Runs `work` once per key; a repeat returns the first response (marked `replayed`). */
+export async function idempotent(tenant, key, scope, body, work) {
+  if (!key || !/^[A-Za-z0-9_-]{8,100}$/.test(key)) throw Errors.validation([{ path: 'Idempotency-Key', message: 'Send an Idempotency-Key header of 8–100 letters, digits, _ or -' }]);
+  const claim = await claimKey(tenant, key, scope, hashOf(body));
+  if (!claim.claimed) return { ...claim.response, replayed: true };
+  try {
+    const response = await work();
+    await tenant.models.IdempotencyKey.updateOne({ key, scope }, { $set: { status: 'DONE', response: JSON.parse(JSON.stringify(response)) } });
+    return response;
+  } catch (err) {
+    await tenant.models.IdempotencyKey.deleteOne({ key, scope, status: 'IN_PROGRESS' });
+    throw err;
+  }
+}
+
+// ---------- views ----------
+
+export const paymentView = (p) => ({
+  id: String(p._id),
+  studentId: String(p.studentId),
+  method: p.method,
+  status: p.status,
+  amountPaise: p.amountPaise,
+  paymentDate: p.paymentDate,
+  utr: p.utr ?? null,
+  cheque: p.cheque?.number ? { number: p.cheque.number, bank: p.cheque.bank ?? null, chequeDate: p.cheque.chequeDate ?? null } : null,
+  note: p.note ?? null,
+  allocations: (p.allocations ?? []).map((a) => ({ invoiceId: String(a.invoiceId), invoiceNo: a.invoiceNo, billingPeriod: a.billingPeriod, label: a.label, appliedPaise: a.appliedPaise, lateFeeAddedPaise: a.lateFeeAddedPaise, balanceAfterPaise: a.balanceAfterPaise })),
+  creditAddedPaise: p.creditAddedPaise ?? 0,
+  creditUsedPaise: p.creditUsedPaise ?? 0,
+  receiptId: p.receiptId ? String(p.receiptId) : null,
+  receiptNo: p.receiptNo ?? null,
+  collectedByName: p.collectedByName ?? null,
+  void: p.void?.at ? { at: p.void.at, reason: p.void.reason } : null,
+  bounce: p.bounce?.at ? { at: p.bounce.at, reason: p.bounce.reason } : null,
+  createdAt: p.createdAt,
+});
+
+const billLabel = (invoice) => (invoice.kind === 'EXTRA' ? (invoice.lines[0]?.headName ?? 'Charge') : invoice.billingPeriod);
+
+// ---------- collecting ----------
+
+const collectSchema = z
+  .object({
+    studentId: objectId,
+    amountPaise: positivePaise,
+    method: z.enum(['CASH', 'UPI', 'CHEQUE']),
+    paymentDate: isoDate.optional(),
+    upTo: z.string().regex(PERIOD_PATTERN, 'Choose a month (YYYY-MM)').optional(),
+    utr: optionalText(60),
+    note: optionalText(300),
+    cheque: z.object({ number: requiredText(30, 'Enter the cheque number'), bank: optionalText(60), chequeDate: isoDate.optional() }).optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.method === 'CHEQUE' && !v.cheque) ctx.addIssue({ code: 'custom', path: ['cheque', 'number'], message: 'Enter the cheque number' });
+    if (v.method !== 'CHEQUE' && v.cheque) ctx.addIssue({ code: 'custom', path: ['cheque'], message: 'Cheque details are only for a cheque payment' });
+    if (v.method === 'CASH' && v.utr) ctx.addIssue({ code: 'custom', path: ['utr'], message: 'A reference number is only for UPI or cheque payments' });
+  });
+
+/** Everything a payment needs to know about a student, loaded once. */
+export async function loadContext(tenant, studentId, year) {
+  const { Student, StudentEnrollment, SchoolClass, Section } = tenant.models;
+  const student = await Student.findOne({ _id: studentId, deletedAt: null }).lean();
+  if (!student) throw Errors.notFound('Student not found');
+  const enrollment = (await StudentEnrollment.findOne({ studentId: student._id, academicYearId: year._id }).lean()) ?? (await StudentEnrollment.findOne({ studentId: student._id }).sort({ createdAt: -1 }).lean());
+  const [cls, section] = enrollment ? await Promise.all([SchoolClass.findById(enrollment.classId, { name: 1 }).lean(), Section.findById(enrollment.sectionId, { name: 1 }).lean()]) : [null, null];
+  return { student, enrollment, className: cls?.name ?? null, sectionName: section?.name ?? null };
+}
+
+export async function openInvoices(tenant, studentId, session) {
+  return tenant.models.FeeInvoice.find({ studentId, isLive: true, status: { $in: ['UNPAID', 'PARTIAL'] } })
+    .sort({ billingPeriod: 1, invoiceNo: 1 })
+    .session(session ?? null)
+    .lean();
+}
+
+/** Applies the plan to the bills, the wallet and the ledger, and issues the receipt. Runs inside the caller's transaction. */
+export async function settleInTransaction(tenant, session, { payment, plan, student, year, studentContext, actor, open, policies }) {
+  const { FeeInvoice, Student, CreditLedger, Receipt, Payment } = tenant.models;
+  if (plan.allocations.length) {
+    const ops = plan.allocations.map(({ invoice, lateFeeAddedPaise, appliedPaise }) => {
+      const balancePaise = invoice.balancePaise + lateFeeAddedPaise - appliedPaise;
+      const paidPaise = invoice.paidPaise + appliedPaise;
+      return {
+        updateOne: {
+          filter: { _id: invoice._id, version: invoice.version ?? 0, isLive: true, balancePaise: invoice.balancePaise },
+          update: {
+            $set: {
+              grossPaise: invoice.grossPaise + lateFeeAddedPaise,
+              netPaise: invoice.netPaise + lateFeeAddedPaise,
+              balancePaise,
+              paidPaise,
+              status: statusOf(paidPaise, balancePaise),
+              lateFeeFrozen: Boolean(invoice.lateFeeFrozen) || lateFeeAddedPaise > 0,
+            },
+            ...(lateFeeAddedPaise > 0 ? { $push: { lines: { headName: 'Late fee', type: 'LATE_FEE', amountPaise: lateFeeAddedPaise } } } : {}),
+            $inc: { version: 1 },
+          },
+        },
+      };
+    });
+    const done = await FeeInvoice.bulkWrite(ops, { session, ordered: true });
+    if (done.modifiedCount !== ops.length) throw Errors.conflict('The bills of this student were changed at the same moment. Nothing was saved; please try again.');
+  }
+
+  const walletChange = plan.creditAddedPaise - plan.creditUsedPaise;
+  const before = student.creditBalancePaise ?? 0;
+  if (walletChange !== 0) {
+    const moved = await Student.updateOne({ _id: student._id, creditBalancePaise: before }, { $inc: { creditBalancePaise: walletChange } }, { session });
+    if (moved.modifiedCount !== 1) throw Errors.conflict('The advance credit of this student changed at the same moment. Please try again.');
+  }
+  let balance = before;
+  const entries = [];
+  if (plan.creditUsedPaise > 0) entries.push({ type: 'USED', amountPaise: plan.creditUsedPaise, balanceAfterPaise: (balance -= plan.creditUsedPaise) });
+  if (plan.creditAddedPaise > 0) entries.push({ type: 'ADDED', amountPaise: plan.creditAddedPaise, balanceAfterPaise: (balance += plan.creditAddedPaise) });
+  if (entries.length) await CreditLedger.insertMany(entries.map((e) => ({ ...e, studentId: student._id, paymentId: payment._id, createdBy: actor.userId })), { session });
+
+  const outstandingAfter = sum(open.map((i) => i.balancePaise)) + sum(plan.allocations.map((a) => a.lateFeeAddedPaise)) - plan.totalApplied;
+  const settings = (await tenant.models.SchoolSettings.findOne({ singletonKey: 'settings' }, { payments: 1, branding: 1 }).session(session).lean()) ?? {};
+  const serial = await nextSequence(tenant, `receipt:${year.name}`, { session });
+  const receiptNo = `${settings.payments?.receiptPrefix ?? 'RCP'}-${String(serial).padStart(5, '0')}`;
+  const allocations = plan.allocations.map((a) => ({ invoiceId: a.invoice._id, invoiceNo: a.invoice.invoiceNo, billingPeriod: a.invoice.billingPeriod, label: billLabel(a.invoice), appliedPaise: a.appliedPaise, lateFeeAddedPaise: a.lateFeeAddedPaise, balanceAfterPaise: a.balanceAfterPaise }));
+  const branding = settings.branding ?? {};
+  const [receipt] = await Receipt.create(
+    [
+      {
+        academicYearId: year._id,
+        receiptSerial: serial,
+        receiptNo,
+        paymentId: payment._id,
+        studentId: student._id,
+        issuedBy: actor.userId,
+        snapshot: {
+          school: { name: branding.name, address: branding.address, phone: branding.phone, logoUrl: branding.logoUrl },
+          student: { name: [student.firstName, student.lastName].filter(Boolean).join(' '), admissionNo: student.admissionNo, fatherName: student.guardian?.fatherName ?? student.guardian?.name ?? null, className: studentContext.className, sectionName: studentContext.sectionName },
+          academicYear: year.name,
+          method: payment.method,
+          paymentDate: payment.paymentDate,
+          utr: payment.utr ?? null,
+          cheque: payment.cheque?.number ? payment.cheque : null,
+          note: payment.note ?? null,
+          cashier: actor.user?.fullName ?? 'Office',
+          amountPaise: payment.amountPaise,
+          creditUsedPaise: plan.creditUsedPaise,
+          creditAddedPaise: plan.creditAddedPaise,
+          settlement: allocations.map((a) => ({ label: a.label, invoiceNo: a.invoiceNo, appliedPaise: a.appliedPaise, lateFeeAddedPaise: a.lateFeeAddedPaise, balanceAfterPaise: a.balanceAfterPaise })),
+          balanceDuePaise: outstandingAfter,
+        },
+      },
+    ],
+    { session }
+  );
+  await Payment.updateOne(
+    { _id: payment._id },
+    { $set: { allocations, creditAddedPaise: plan.creditAddedPaise, creditUsedPaise: plan.creditUsedPaise, receiptId: receipt._id, receiptNo, receiptSerial: serial, status: 'SUCCESS' } },
+    { session }
+  );
+  return { receipt, receiptNo, outstandingAfter, allocations };
+}
+
+const newPayment = (data, actor, year, extra = {}) => ({
+  _id: new mongoose.Types.ObjectId(),
+  studentId: data.studentId,
+  academicYearId: year._id,
+  method: data.method,
+  amountPaise: data.amountPaise,
+  paymentDate: data.paymentDate,
+  utr: data.utr,
+  cheque: data.cheque,
+  note: data.note,
+  collectedBy: actor.userId,
+  collectedByName: actor.user?.fullName,
+  ...extra,
+});
+
+/** Collects Cash / UPI now, or records a cheque that waits for clearance (Q-05). */
+export async function collectPayment(ctx, tenant, actor, input, idempotencyKey, meta) {
+  const data = parseWith(collectSchema, input);
+  const today = todayIST();
+  data.paymentDate ??= today;
+  if (data.paymentDate > today) throw Errors.validation([{ path: 'paymentDate', message: 'The payment date cannot be in the future' }]);
+  return idempotent(tenant, idempotencyKey, 'payments.collect', input, async () => {
+    const year = await resolveYear(tenant);
+    const studentContext = await loadContext(tenant, data.studentId, year);
+    const { student } = studentContext;
+    const policies = await getFeePolicies(tenant);
+
+    if (data.method === 'CHEQUE') {
+      const payment = await tenant.models.Payment.create(newPayment(data, actor, year, { status: 'PENDING_CLEARANCE', idempotencyKey }));
+      await auditTenant(tenant, meta, { action: 'CHEQUE_RECORDED', actorId: actor.userId, actorRole: actor.role, entityType: 'Payment', entityId: payment._id, metadata: { studentId: String(student._id), amountPaise: data.amountPaise, cheque: data.cheque?.number } });
+      return { payment: paymentView(payment.toObject()) };
+    }
+
+    const open = await openInvoices(tenant, student._id);
+    const dueNow = open.filter((i) => i.billingPeriod <= (data.upTo ?? today.slice(0, 7)));
+    const plan = planAllocation({ invoices: dueNow, cashPaise: data.amountPaise, creditPaise: student.creditBalancePaise ?? 0, lateFeePolicy: policies.lateFee, paymentDate: data.paymentDate });
+    const result = await withTransaction(ctx, async (session) => {
+      const [payment] = await tenant.models.Payment.create([newPayment(data, actor, year, { status: 'SUCCESS', idempotencyKey })], { session });
+      const settled = await settleInTransaction(tenant, session, { payment: payment.toObject(), plan, student, year, studentContext, actor, open, policies });
+      return { paymentId: payment._id, ...settled };
+    });
+    await auditTenant(tenant, meta, {
+      action: 'PAYMENT_COLLECTED',
+      actorId: actor.userId,
+      actorRole: actor.role,
+      entityType: 'Payment',
+      entityId: result.paymentId,
+      metadata: { studentId: String(student._id), method: data.method, amountPaise: data.amountPaise, receiptNo: result.receiptNo, applied: plan.totalApplied, creditAddedPaise: plan.creditAddedPaise, creditUsedPaise: plan.creditUsedPaise, paymentDate: data.paymentDate },
+    });
+    const saved = await tenant.models.Payment.findById(result.paymentId).lean();
+    return { payment: paymentView(saved), receiptId: String(saved.receiptId), balanceDuePaise: result.outstandingAfter };
+  });
+}
+
+// ---------- reading ----------
+
+export async function getPayment(tenant, id) {
+  if (!OBJECT_ID_PATTERN.test(String(id))) throw Errors.notFound('Payment not found');
+  const payment = await tenant.models.Payment.findById(id).lean();
+  if (!payment) throw Errors.notFound('Payment not found');
+  return paymentView(payment);
+}
+
+export async function listStudentPayments(tenant, studentId) {
+  if (!OBJECT_ID_PATTERN.test(String(studentId))) throw Errors.notFound('Student not found');
+  const payments = await tenant.models.Payment.find({ studentId }).sort({ createdAt: -1 }).limit(200).lean();
+  return payments.map(paymentView);
+}
+
+export async function getCreditLedger(tenant, studentId) {
+  if (!OBJECT_ID_PATTERN.test(String(studentId))) throw Errors.notFound('Student not found');
+  const student = await tenant.models.Student.findOne({ _id: studentId, deletedAt: null }, { creditBalancePaise: 1 }).lean();
+  if (!student) throw Errors.notFound('Student not found');
+  const entries = await tenant.models.CreditLedger.find({ studentId }).sort({ createdAt: -1 }).limit(200).lean();
+  return {
+    balancePaise: student.creditBalancePaise ?? 0,
+    entries: entries.map((e) => ({ id: String(e._id), type: e.type, amountPaise: e.amountPaise, balanceAfterPaise: e.balanceAfterPaise, paymentId: String(e.paymentId), note: e.note ?? null, createdAt: e.createdAt })),
+  };
+}
+
+// ---------- receipts ----------
+
+export const receiptView = (r) => ({ id: String(r._id), receiptNo: r.receiptNo, receiptSerial: r.receiptSerial, paymentId: String(r.paymentId), studentId: String(r.studentId), status: r.status, issuedAt: r.issuedAt, snapshot: r.snapshot });
+
+export async function getReceipt(tenant, id) {
+  if (!OBJECT_ID_PATTERN.test(String(id))) throw Errors.notFound('Receipt not found');
+  const receipt = await tenant.models.Receipt.findById(id).lean();
+  if (!receipt) throw Errors.notFound('Receipt not found');
+  return receiptView(receipt);
+}
+
+// ---------- payment settings (UPI QR payee, receipt prefix) ----------
+
+const settingsSchema = z.object({
+  upiVpa: z
+    .string()
+    .trim()
+    .max(100)
+    .nullish()
+    .transform((v) => (v ? v : undefined))
+    .refine((v) => v === undefined || /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9]{1,30}$/.test(v), 'Enter a UPI ID like school@okbank'),
+  upiPayeeName: optionalText(100),
+  receiptPrefix: z
+    .string()
+    .trim()
+    .min(1)
+    .max(8)
+    .regex(/^[A-Za-z0-9]+$/, 'Letters and digits only')
+    .transform((v) => v.toUpperCase())
+    .default('RCP'),
+});
+
+export async function getPaymentSettings(tenant) {
+  const settings = await tenant.models.SchoolSettings.findOne({ singletonKey: 'settings' }, { payments: 1 }).lean();
+  return paymentSettingsView(settings?.payments);
+}
+
+export async function updatePaymentSettings(tenant, actor, input, meta) {
+  const data = parseWith(settingsSchema, input);
+  const before = await getPaymentSettings(tenant);
+  await tenant.models.SchoolSettings.updateOne(
+    { singletonKey: 'settings' },
+    {
+      $set: { 'payments.receiptPrefix': data.receiptPrefix, ...(data.upiVpa ? { 'payments.upiVpa': data.upiVpa } : {}), ...(data.upiPayeeName ? { 'payments.upiPayeeName': data.upiPayeeName } : {}) },
+      $unset: { ...(data.upiVpa ? {} : { 'payments.upiVpa': 1 }), ...(data.upiPayeeName ? {} : { 'payments.upiPayeeName': 1 }) },
+    }
+  );
+  const after = await getPaymentSettings(tenant);
+  await auditTenant(tenant, meta, { action: 'SETTINGS_PAYMENTS_UPDATED', actorId: actor.userId, actorRole: actor.role, entityType: 'SchoolSettings', metadata: { before, after } });
+  return after;
+}

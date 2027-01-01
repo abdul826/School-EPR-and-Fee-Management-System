@@ -335,3 +335,9 @@ Mutation check: disabling the dependent-records check → the blocking test fail
 | **Totals** | **318 server + 104 client** | **all passed** (lint + production build clean) |
 
 Note: one full server run timed out two suites because the laptop slept (test clock jumped ~10 h); both suites passed when re-run.
+## 2027-01-01 — Milestone M5.1 (Payment engine: cash / UPI, FIFO, credit wallet, receipts)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/payments.integration.test.js` — `planAllocation` (oldest dues first, surplus → advance credit, credit used before cash, money conserved for many amounts, late fee of the payment date frozen on first settlement, never twice); collect: `Idempotency-Key` required, validation (zero / negative / fractional amount, bad method, future or impossible date, reference on cash, cheque without details, unknown student); ₹1,500 over ₹1,000 + ₹1,000 bills → April PAID, May PART, numbered receipt `RCP-00001` with frozen snapshot; replay returns the first result (200, `replayed`), different body with the same key → 422; overpayment becomes advance credit and the next bills use it, append-only credit ledger with running balance; cash received = paid on bills + wallet; late fee added as `LATE_FEE` line for a backdated payment, none before due + grace; three simultaneous payments never overpay a bill; double submit with one key processed once; receipts cannot be edited or deleted; payment settings (UPI ID and prefix validated, prefix used on the next receipt); teacher 403, School B isolation | 15 | ✅ |
+| **Totals** | **333 server + 104 client** | **all passed** (lint clean) |

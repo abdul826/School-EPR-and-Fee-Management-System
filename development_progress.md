@@ -1,18 +1,18 @@
 # Development Progress
 
-Status values: Planned Â· In Progress Â· Implemented Â· Tested Â· Completed Â· Blocked.
+Status values: Planned · In Progress · Implemented · Tested · Completed · Blocked.
 Roadmap: `docs/implementation/07_DEVELOPMENT_ROADMAP.md`. Test evidence: `test_results.md`.
 
-## Phase 0 â€” Documentation & architecture â€” **Completed**
+## Phase 0 — Documentation & architecture — **Completed**
 | Item | Status |
 |---|---|
 | Read all 11 docs + master prompt + 27 screenshots | Completed |
 | Analysis & corrections register (`docs/implementation/00`) | Completed |
-| Final PRD addendum, SaaS architecture, DB design, API spec, roles, UI/UX corrections, roadmap (`01`â€“`07`) | Completed |
-| Razorpay multi-merchant verification (official docs â†’ Technology Partner + OAuth) | Completed |
-| `architecture_decisions.md` (ADR-001â€¦015) | Completed |
+| Final PRD addendum, SaaS architecture, DB design, API spec, roles, UI/UX corrections, roadmap (`01`–`07`) | Completed |
+| Razorpay multi-merchant verification (official docs → Technology Partner + OAuth) | Completed |
+| `architecture_decisions.md` (ADR-001…015) | Completed |
 
-## Phase 1 â€” Foundation & multi-tenant core â€” **Completed**
+## Phase 1 — Foundation & multi-tenant core — **Completed**
 | Milestone | Status | Notes |
 |---|---|---|
 | M1.1 Monorepo, Docker Compose (Mongo rs0 + Redis, volumes), scaffold archived to `legacy/` | Completed | |
@@ -23,34 +23,34 @@ Roadmap: `docs/implementation/07_DEVELOPMENT_ROADMAP.md`. Test evidence: `test_r
 
 **Phase 1 status: Completed.**
 
-## Phase 2 â€” Authentication, platform console, public site â€” **Completed** (merged to `main` via PR #1)
+## Phase 2 — Authentication, platform console, public site — **Completed** (merged to `main` via PR #1)
 | Milestone | Status | Notes |
 |---|---|---|
 | M2.1 School auth core (JWT + rotating refresh, cookies, CSRF, rate limit, lockout, guards, forced password change, audit) | Completed | 61 server tests; ADR-023/024 |
 | M2.2 Platform auth + Platform API (platform host only, admins/sessions, CLI bootstrap, schools list/onboard/status, audit list) | Completed | 76 server tests |
 | M2.3 Office Logins (create with one-time temp password, list, deactivate/reactivate, reset password; SCH_SUPER only) | Completed | 85 server tests. Deactivate/reset are recommended additions to FR-004 |
-| M2.4 Public site + admissions API (honeypot, per-IP limit, admissions-open check, per-school APP numbers), admissions queue workflow, branding/public-site settings | Completed | 98 server tests. Convert-to-student â†’ Phase 3 |
+| M2.4 Public site + admissions API (honeypot, per-IP limit, admissions-open check, per-school APP numbers), admissions queue workflow, branding/public-site settings | Completed | 98 server tests. Convert-to-student → Phase 3 |
 | M2.5 Client auth (login email/phone, forced change-password, RequireAuth + role guards, role homes, role-filtered menu, CSRF header + single-flight refresh, logout, Teacher/Parent portal placeholders) | Completed | 32 client tests + browser E2E |
-| M2.6 Client public site (landing IMG-01/02, Apply form, Register â†’ Apply), Dashboard (real admission counts), Admissions queue, Office Logins, Settings (branding + public site) | Completed | 45 client tests + browser E2E; route-level code splitting |
+| M2.6 Client public site (landing IMG-01/02, Apply form, Register → Apply), Dashboard (real admission counts), Admissions queue, Office Logins, Settings (branding + public site) | Completed | 45 client tests + browser E2E; route-level code splitting |
 | M2.7 Client Platform Console (platform.<base>: neutral branding, platform login/forced change, schools list/search/filter, onboarding with auto address + one-time password, suspend with reason / activate, audit log) | Completed | 54 client tests + browser E2E |
-| M2.8 Phase 2 verification (authorization matrix, independent code review â†’ 2 fixes, settings GETâ†’PUT round-trip fix, docs) | Completed | 111 server + 54 client tests |
+| M2.8 Phase 2 verification (authorization matrix, independent code review → 2 fixes, settings GET→PUT round-trip fix, docs) | Completed | 111 server + 54 client tests |
 
-Scope change: Give Access â†’ Phase 3 (ADR-025).
+Scope change: Give Access → Phase 3 (ADR-025).
 
-## Phase 3 â€” Masters & student lifecycle â€” **Completed** (branch `phase-3/students`, not yet pushed)
+## Phase 3 — Masters & student lifecycle — **Completed** (merged to `main` via PR #2)
 | Milestone | Status | Notes |
 |---|---|---|
-| M3.1 Academic masters (sessions with one current, classes with promotion order, sections, subjects, final class + session start month) | Completed | 124 server + 58 client tests; Settings â†’ Academic setup, Subjects page |
+| M3.1 Academic masters (sessions with one current, classes with promotion order, sections, subjects, final class + session start month) | Completed | 124 server + 58 client tests; Settings → Academic setup, Subjects page |
 | M3.2 Teachers & staff directory (auto employee codes, salary in paise), teacher Give Access (one-time password, login follows staff record, revoke), class teacher per section | Completed | 131 server + 60 client tests |
 | M3.3 Transport masters (buses with driver details, stoppages with bus + default monthly fee, modes of transport as a master list) | Completed | Transport page |
-| M3.4 Students + per-year enrollments (history), generated/editable admission numbers (Q-13), 3-row filters + gender summary, teacher scope (class teacher), edit (guardian phone change unlinks parent login), section move, roll numbers, approved application â†’ student | Completed | 150 server + 64 client tests |
-| M3.5 Import (CSV/JSON, check-then-import, all-or-nothing, â‰¤1000 rows), export CSV/JSON (same columns â†’ round-trip) and PDF (Boys/Girls/Total), bulk add | Completed | 161 server + 67 client tests; PDFKit 0.21 |
+| M3.4 Students + per-year enrollments (history), generated/editable admission numbers (Q-13), 3-row filters + gender summary, teacher scope (class teacher), edit (guardian phone change unlinks parent login), section move, roll numbers, approved application → student | Completed | 150 server + 64 client tests |
+| M3.5 Import (CSV/JSON, check-then-import, all-or-nothing, ≤1000 rows), export CSV/JSON (same columns → round-trip) and PDF (Boys/Girls/Total), bulk add | Completed | 161 server + 67 client tests; PDFKit 0.21 |
 | M3.6 Give Access: class (common password or per-family one-time passwords) and individual, one parent login per guardian mobile with all siblings (Q-14), reset / revoke, staff-mobile clash skipped | Completed | Passwords hashed before the transaction |
 | M3.7 Promote Class (preview, retain, pass-out from final class, target section), Undo Services (newest first, blocked by later promotions / changed students / new-session records, reason, exact restore) | Completed | ADR-027 |
 | M3.8 Mark Left (date/reason, optional TC), Undo Left (TC cancelled, never deleted), TC later, Bonafide; numbered immutable certificates with frozen snapshot; A4 print view | Completed | |
 | M3.9 Delete to Recycle Bin (reason), Super Admin restore (new admission no. if reused), teacher "My class" list with Report to office, office resolve | Completed | Restore keeps enrollments/history |
-| M3.10 ID cards: bulk (class/section or whole school â‰¤500, teachers & staff) and single from drawer; Front only / Front + Back; CR80 cards, 10 per A4, backs mirrored for duplex | Completed | Client-only print view; photo placeholder (initials) until photo upload |
-| M3.11 Phase 3 verification (authorization matrix +22 endpoints Ã— 9 callers, independent code review â†’ 5 fixes, mutation checks, browser E2E on demo-school, tenant index sync, docs) | Completed | 220 server + 81 client tests |
+| M3.10 ID cards: bulk (class/section or whole school ≤500, teachers & staff) and single from drawer; Front only / Front + Back; CR80 cards, 10 per A4, backs mirrored for duplex | Completed | Client-only print view; photo placeholder (initials) until photo upload |
+| M3.11 Phase 3 verification (authorization matrix +22 endpoints × 9 callers, independent code review → 5 fixes, mutation checks, browser E2E on demo-school, tenant index sync, docs) | Completed | 220 server + 81 client tests |
 
 **Phase 3 status: Completed** (local commits on `phase-3/students`; push + PR after owner approval).
 
@@ -58,8 +58,8 @@ Code-review fixes (M3.11): cancelling a TC frees the TC slot so a corrected TC c
 
 Phase 2 was merged to `main` via PR #1 (`b674b44`).
 
-## Phase 4 â€” Fee engine â€” **In Progress** (branch `phase-4/fee-engine`)
-Milestones (2026-12-31): M4.1 fee heads + fee policies Â· M4.2 fee structures (exact spread, bulk setup) + transport bulk update Â· M4.3 fee generation engine (monthly / multi-month, policies, concessions, batches, undo) Â· M4.4 regeneration, extra charges, write-off, bill lock, invoices API Â· M4.5 client Fee Setup + Fee Policies Â· M4.6 client Fee Generation + student fee ledger Â· M4.7 verification.
+## Phase 4 — Fee engine — **Completed** (merged to `main` via PR #3)
+Milestones (2026-12-31): M4.1 fee heads + fee policies · M4.2 fee structures (exact spread, bulk setup) + transport bulk update · M4.3 fee generation engine (monthly / multi-month, policies, concessions, batches, undo) · M4.4 regeneration, extra charges, write-off, bill lock, invoices API · M4.5 client Fee Setup + Fee Policies · M4.6 client Fee Generation + student fee ledger · M4.7 verification.
 
 | Milestone | Status | Notes |
 |---|---|---|
@@ -71,20 +71,33 @@ Milestones (2026-12-31): M4.1 fee heads + fee policies Â· M4.2 fee structures 
 | M4.6 Client Fee Generation (month range, due day, class filter, preview → generate, earlier generations with Undo and reasons for blocked undo) + student Fees section in the student drawer (totals up to a month, bills with lock / late fee, add charge, regenerate with preview, write-off / % concession, reverse, cancel bill) | Completed | 104 client tests |
 | M4.7 Phase 4 verification: authorization matrix (+21 fee endpoints x 9 callers), mutation checks, independent code review -> 6 findings fixed (previous dues unique index, cancelled months + lost previous dues in regeneration, manual-concession counter, due-date validation, stale runs undoable, no big lookups on undo), browser E2E on demo-school | Completed | 318 server + 104 client tests |
 
-Phase 3 was merged to `main` via PR #2 (`a8f301a`).
+Phase 3 was merged to `main` via PR #2 (`a8f301a`); Phase 4 via PR #3 (`234c571`).
 
-## Phase 5â€“9 â€” Planned
-See roadmap. Phase 10 (AWS deployment) â€” Deferred.
+## Phase 5 — Manual collection, receipts, reports — **In Progress** (branch `phase-5/collection`)
+Milestones (planned 2027-01-01): M5.1 payment engine (cash / UPI, FIFO, credit wallet, idempotency, late fee frozen, receipts) · M5.2 void, cheque clear / bounce, credit settlement on generation · M5.3 receipt PDF (Half-A4) + signed QR verification + UPI QR · M5.4 reports (payments, collection PDF, items sold, defaulters, detailed concessions) · M5.5 client Collect Fee + receipt page · M5.6 client Reports · M5.7 verification.
 
-## Business decisions â€” **Recorded 2026-12-31**
-All 12 decisions recorded (roadmap Â§"Business Decisions", PRD Â§4, ADR-016â€¦022). Delivery strategy: **pilot school first**, multi-school onboarding preserved.
+| Milestone | Status | Notes |
+|---|---|---|
+| M5.1 Payments: Cash / UPI collect with `Idempotency-Key`, FIFO oldest-first, advance-credit wallet (append-only ledger) used first and topped up by surplus, late fee of the payment date frozen onto the bill, backdating, numbered immutable receipts, payment settings (UPI ID, receipt prefix) | Completed | 333 server tests |
+| M5.2 Void, cheque clear / bounce, credit settlement | Planned | |
+| M5.3 Receipt PDF + QR verification + UPI QR | Planned | |
+| M5.4 Reports | Planned | |
+| M5.5 Client Collect Fee + receipt page | Planned | |
+| M5.6 Client Reports | Planned | |
+| M5.7 Phase 5 verification | Planned | |
+
+## Phase 6–9 — Planned
+See roadmap. Phase 10 (AWS deployment) — Deferred.
+
+## Business decisions — **Recorded 2026-12-31**
+All 12 decisions recorded (roadmap §"Business Decisions", PRD §4, ADR-016…022). Delivery strategy: **pilot school first**, multi-school onboarding preserved.
 
 ## Deferred / waiting
 | Item | Status |
 |---|---|
-| Production Razorpay partner onboarding | Deferred (Q-11) â€” test mode only |
-| Production WhatsApp (school-owned WABA) | Deferred (Q-12) â€” sandbox only |
-| `Undo Services` | Decided (Q-02, ADR-027) â€” undo a Promote Class batch; built in Phase 3 |
+| Production Razorpay partner onboarding | Deferred (Q-11) — test mode only |
+| Production WhatsApp (school-owned WABA) | Deferred (Q-12) — sandbox only |
+| `Undo Services` | Decided (Q-02, ADR-027) — undo a Promote Class batch; built in Phase 3 |
 
 ## Working agreements
 - Git: personal account abdul826 only; work on a phase branch, push only with the owner's approval, merge through a GitHub PR.
@@ -94,14 +107,14 @@ All 12 decisions recorded (roadmap Â§"Business Decisions", PRD Â§4, ADR-016�
 - Staff Console pages are honest placeholders ("planned for Phase N"); no fake data is displayed.
 - The client uses `react-router@7` because `react-router@8` requires React 19 (React 18 is mandated).
 - shadcn/ui components are hand-adapted with `forwardRef` for React 18 (upstream templates assume React 19 ref-as-prop).
-- Tenant directory cache is per-process (â‰¤30s staleness across instances); Redis pub/sub invalidation planned with multi-instance deployment.
+- Tenant directory cache is per-process (≤30s staleness across instances); Redis pub/sub invalidation planned with multi-instance deployment.
 - All tenant DBs share one MongoDB user; per-tenant DB users are an optional later hardening.
 - Work happens on feature branches; merges to `main` go through a GitHub pull request after owner review.
-- Dashboard shows only admission figures; student KPIs on the dashboard and fee KPIs arrive with Phases 4â€“5.
+- Dashboard shows only admission figures; student KPIs on the dashboard and fee KPIs arrive with Phases 4–5.
 - Student/staff photos are not uploaded yet (needs secure file storage); ID cards show initials in the photo box.
 - Fees: collecting payments, receipts, advance credit and reports are Phase 5; a student's Fees section (bills, extra charge, write-off, regenerate) lives in the student drawer until Collect Fee exists. Optional fee heads other than Transport need a per-student opt-in (not built). Late fee is computed on read and frozen at collection in Phase 5.
 - Teacher portal shows only "My class" (class teacher's students + Report to office); the full portal is Phase 7.
 - No self-service *forgot password* (staff reset via Office Logins; owner via platform support). Email/SMS reset needs a messaging provider (Phase 8).
 - Logo is a https URL; file upload arrives with secure file storage.
 - Teacher / Parent portals are placeholders until Phase 7; their logins are provisioned by Give Access in Phase 3.
-- Login lockout is per account (5 failures â†’ 15 min) and answers like a wrong password, so users are told generically that repeated failures lock the account.
+- Login lockout is per account (5 failures → 15 min) and answers like a wrong password, so users are told generically that repeated failures lock the account.

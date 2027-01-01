@@ -51,6 +51,12 @@ export const schoolSettingsSchema = new mongoose.Schema(
       admissionNoPrefix: { type: String, trim: true, uppercase: true, maxlength: 8 },
       timezone: { type: String, default: 'Asia/Kolkata' },
     },
+    // Where fee payments are collected: UPI QR payee and the receipt number prefix (Phase 5).
+    payments: {
+      upiVpa: { type: String, trim: true, maxlength: 100 },
+      upiPayeeName: { type: String, trim: true, maxlength: 100 },
+      receiptPrefix: { type: String, trim: true, uppercase: true, maxlength: 8, default: 'RCP' },
+    },
     // Fee rules are per school and audited on every change (ADR-018); nothing is hardcoded.
     feePolicies: {
       lateFee: {
