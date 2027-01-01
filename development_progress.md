@@ -92,7 +92,7 @@ Milestones (planned 2027-01-01): M6.1 gateway link, encrypted secrets, OAuth + t
 | Milestone | Status | Notes |
 |---|---|---|
 | M6.1 Gateway link: platform `payment_gateway_links` (account id unique, routes webhooks), AES-256-GCM encrypted secrets bound to the school, connect with Razorpay TEST keys (checked against Razorpay) or OAuth (signed state, token refresh), live keys / live tokens refused (`RAZORPAY_ALLOW_LIVE=false`), disconnect wipes secrets, online payments switch, Super Admin only | Completed | 9 new server tests; fake Razorpay server for tests |
-| M6.2 Online orders, verify, settlement, parent fee APIs | Planned | |
+| M6.2 Online payments: server-computed order amount at the school's own Razorpay account (advance credit taken off, repeat tap reuses the open order), checkout verify (HMAC + confirmed with Razorpay, authorized payments captured), one idempotent settlement shared with webhook / reconciliation (unique Razorpay payment id), receipt marked online, staff cannot void an online payment, parent APIs: children with dues, fees, payments, receipt PDF, payment progress | Completed | 13 new server tests |
 | M6.3 Razorpay webhook | Planned | |
 | M6.4 Refunds, reconciliation job, online payments report | Planned | |
 | M6.5 Client: Settings → Payment Gateway, Parent portal fees + Pay Online, Reports | Planned | |

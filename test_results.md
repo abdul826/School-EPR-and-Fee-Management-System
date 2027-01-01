@@ -388,3 +388,9 @@ Note: one full server run timed out two suites because the laptop slept (test cl
 | Suite | Tests | Result |
 |---|---|---|
 | `server/tests/gateway.integration.test.js` — Super Admin only (admin / teacher 403); key format, live keys refused (`LIVE_MODE_BLOCKED`), keys Razorpay rejects (400); secrets stored encrypted, never returned, bound to the school and the key (other school / other key cannot decrypt); one Razorpay account per school (409); online payments switch needs a connection, disconnect turns it off and wipes secrets, reconnect works; OAuth: needs the platform client, Razorpay authorize URL, callback stores tokens for the school in the signed state and redirects back, tokens renew before expiry, forged / tampered / expired state and live tokens refused | 9 | ✅ |
+
+## 2027-01-01 — Milestone M6.2 (Online orders, verify, settlement, parent fee APIs)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/onlinePayments.integration.test.js` — amount worked out on the server (a client amount is ignored), order notes carry school / student, repeat tap reuses the open order, another month has its own amount, advance credit reduces the amount; staff / teacher 403, another parent's child 404, online switch off 409, nothing due 409, bad month 400; verify settles oldest dues, receipt shows online payment and Razorpay id, repeat verify returns the same payment (no second payment or audit entry); wrong / missing signature, another parent, payment of another order all refused with nothing settled; payment not captured refused, authorized payment captured through Razorpay; partial capture settles what Razorpay captured; 3 simultaneous verifies create one payment and one receipt; cash received = paid on bills + wallet; staff void of an online payment 409 `USE_REFUND`; parent portal: own children with dues, progress of an online payment, fees / payments / receipt PDF of own child only, other parent 404, staff 403, anonymous 401 | 13 | ✅ |

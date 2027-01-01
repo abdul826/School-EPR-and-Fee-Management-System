@@ -23,6 +23,7 @@ import { promotionRoutes } from './modules/students/promotion.routes.js';
 import { feeRoutes } from './modules/fees/fees.routes.js';
 import { reportRoutes } from './modules/reports/reports.routes.js';
 import { paymentRoutes, publicReceiptRoutes, receiptRoutes } from './modules/payments/payments.routes.js';
+import { onlinePaymentRoutes, portalRoutes } from './modules/payments/portal.routes.js';
 import { integrationRoutes, razorpayOAuthCallbackRoutes } from './modules/integrations/integrations.routes.js';
 
 /** Allows configured origins plus `<base>` / `<slug>.<base>` (https only in production). */
@@ -107,6 +108,8 @@ export function createApp(ctx) {
   tenantScoped.use('/recycle-bin', recycleBinRoutes(ctx));
   tenantScoped.use('/fees', feeRoutes(ctx));
   tenantScoped.use('/integrations', integrationRoutes(ctx));
+  tenantScoped.use('/payments/online', onlinePaymentRoutes(ctx));
+  tenantScoped.use('/portal', portalRoutes(ctx));
   tenantScoped.use('/payments', paymentRoutes(ctx));
   tenantScoped.use('/reports', reportRoutes(ctx));
   tenantScoped.use('/receipts', receiptRoutes(ctx));

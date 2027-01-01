@@ -103,6 +103,8 @@ export const paymentView = (p) => ({
   receiptNo: p.receiptNo ?? null,
   collectedByName: p.collectedByName ?? null,
   void: p.void?.at ? { at: p.void.at, reason: p.void.reason } : null,
+  online: p.razorpay?.paymentId ? { orderId: p.razorpay.orderId, paymentId: p.razorpay.paymentId } : null,
+  refund: p.refund?.at ? { at: p.refund.at, reason: p.refund.reason } : null,
   bounce: p.bounce?.at ? { at: p.bounce.at, reason: p.bounce.reason } : null,
   createdAt: p.createdAt,
 });
@@ -210,7 +212,7 @@ export async function settleInTransaction(tenant, session, { payment, plan, stud
           utr: payment.utr ?? null,
           cheque: payment.cheque?.number ? payment.cheque : null,
           note: payment.note ?? null,
-          cashier: actor.user?.fullName ?? 'Office',
+          cashier: payment.method === 'RAZORPAY' ? 'Online payment (Razorpay)' : (actor.user?.fullName ?? 'Office'),
           amountPaise: payment.amountPaise,
           creditUsedPaise: plan.creditUsedPaise,
           creditAddedPaise: plan.creditAddedPaise,
@@ -309,6 +311,7 @@ export async function voidPayment(ctx, tenant, actor, id, input, meta) {
   const { reason } = parseWith(reasonSchema, input);
   const payment = await loadPayment(tenant, id);
   if (payment.status !== 'SUCCESS') throw Errors.conflict(payment.status === 'VOIDED' ? 'This payment is already voided' : 'Only a completed payment can be voided');
+  if (payment.method === 'RAZORPAY') throw new AppError(409, 'USE_REFUND', 'An online payment is returned to the parent with a refund; it cannot be voided');
   const { Payment, FeeInvoice, Student, CreditLedger, Receipt } = tenant.models;
 
   const invoiceIds = payment.allocations.map((a) => a.invoiceId);

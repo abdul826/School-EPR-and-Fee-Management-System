@@ -4,8 +4,8 @@ import { registerTenantModel } from '../registry.js';
 const { ObjectId } = mongoose.Schema.Types;
 const paise = { type: Number, required: true, min: 0, validate: Number.isSafeInteger };
 
-export const PAYMENT_METHODS = Object.freeze(['CASH', 'UPI', 'CHEQUE', 'CREDIT']);
-export const PAYMENT_STATUSES = Object.freeze(['SUCCESS', 'PENDING_CLEARANCE', 'VOIDED', 'BOUNCED']);
+export const PAYMENT_METHODS = Object.freeze(['CASH', 'UPI', 'CHEQUE', 'CREDIT', 'RAZORPAY']);
+export const PAYMENT_STATUSES = Object.freeze(['SUCCESS', 'PENDING_CLEARANCE', 'VOIDED', 'BOUNCED', 'REFUNDED']);
 
 const allocationSchema = new mongoose.Schema(
   {
@@ -49,6 +49,9 @@ export const paymentSchema = new mongoose.Schema(
     clearedBy: ObjectId,
     bounce: { at: Date, by: ObjectId, reason: String },
     void: { at: Date, by: ObjectId, reason: String },
+    // Online payment (Phase 6): what Razorpay knows about it.
+    razorpay: { orderId: String, paymentId: String, accountId: String, intentId: ObjectId, signatureVerified: Boolean },
+    refund: { at: Date, by: ObjectId, reason: String, refundId: String },
   },
   { timestamps: true, collection: 'payments' }
 );
@@ -58,6 +61,8 @@ paymentSchema.index({ paymentDate: 1, receiptSerial: 1 });
 paymentSchema.index({ academicYearId: 1, receiptSerial: 1 });
 paymentSchema.index({ idempotencyKey: 1 }, { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } });
 paymentSchema.index({ 'allocations.invoiceId': 1, status: 1 });
+// One Razorpay payment can never become two payments here, whichever of verify / webhook / reconciliation sees it first.
+paymentSchema.index({ 'razorpay.paymentId': 1 }, { unique: true, partialFilterExpression: { 'razorpay.paymentId': { $type: 'string' } } });
 
 /** Frozen copy of what was printed; only the status may change (void). */
 export const receiptSchema = new mongoose.Schema(
@@ -126,7 +131,34 @@ export const idempotencySchema = new mongoose.Schema(
 idempotencySchema.index({ key: 1, scope: 1 }, { unique: true });
 idempotencySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
+/**
+ * An online payment attempt: the amount is computed by the server when the order is created (never taken from the
+ * client) and the order is created at the school's own Razorpay account.
+ */
+export const paymentIntentSchema = new mongoose.Schema(
+  {
+    studentId: { type: ObjectId, required: true },
+    academicYearId: { type: ObjectId, required: true },
+    upTo: { type: String, required: true },
+    amountPaise: paise,
+    razorpayOrderId: { type: String, required: true },
+    accountId: String,
+    status: { type: String, enum: ['CREATED', 'PAID', 'FAILED', 'EXPIRED'], default: 'CREATED' },
+    createdBy: { type: ObjectId, required: true },
+    expiresAt: { type: Date, required: true },
+    paymentId: ObjectId,
+    razorpayPaymentId: String,
+    failure: { at: Date, code: String, reason: String },
+  },
+  { timestamps: true, collection: 'payment_intents' }
+);
+
+paymentIntentSchema.index({ razorpayOrderId: 1 }, { unique: true });
+paymentIntentSchema.index({ studentId: 1, status: 1, createdAt: -1 });
+paymentIntentSchema.index({ status: 1, createdAt: 1 });
+
 registerTenantModel('Payment', paymentSchema);
+registerTenantModel('PaymentIntent', paymentIntentSchema);
 registerTenantModel('Receipt', receiptSchema);
 registerTenantModel('CreditLedger', creditLedgerSchema);
 registerTenantModel('IdempotencyKey', idempotencySchema);
