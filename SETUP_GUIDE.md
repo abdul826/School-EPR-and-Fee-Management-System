@@ -157,6 +157,21 @@ Address mein **school ka slug + `.localhost`** zaroori hai (sirf `localhost:5173
 
 ---
 
+## Optional: Razorpay online payment (TEST mode) — Phase 6
+
+Sirf test mode hai, asli paisa nahi katta. Ye sab **optional** hai; iske bina Cash / UPI / Cheque wala poora app chalta hai.
+
+1. **Razorpay test account** banao (razorpay.com) aur dashboard mein upar **Test Mode** ON rakho.
+2. Dashboard → **Account & Settings → API Keys → Generate Test Key**. Tumhe `Key Id` (`rzp_test_...`) aur `Key Secret` milega. **Account Id** (`acc_...`) bhi wahi Account & Settings mein dikhta hai.
+3. (Recommended) `server/.env` mein ek encryption key daalo, taaki school ke secrets us se encrypt hon. Key banane ka command:
+   `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`
+   Output ko `.env` mein `INTEGRATION_ENCRYPTION_KEY=<output>` likho. **Ek baar connect karne ke baad ye key badalna mat** (warna connection dobara karna padega).
+4. App mein **School Super Admin** se login karo → **Settings → Payment Gateway** → Key Id, Key Secret, Account Id aur **Webhook secret** (koi bhi 8+ characters ka secret, wahi Razorpay webhook mein daalna) bharke **Connect with test keys**.
+5. Usi page par **"Let parents pay fees online"** tick karo.
+6. **Webhook (optional, local par)**: Razorpay → Settings → Webhooks → Add. URL public honi chahiye (local ke liye ngrok jaisa tunnel: `https://<tunnel>/api/v1/webhooks/razorpay`). Secret wahi jo step 4 mein diya, events: `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`. Webhook na ho to bhi chalta hai: app har ~5 minute mein pending payments khud check karta hai, ya Settings → Payment Gateway → **Check pending payments now** dabao.
+7. **Parent ki taraf se test**: Students → Give Access se parent login banao, parent se login karke **Fees & receipts → Pay online** dabao. Razorpay ke test UPI `success@razorpay` ya test card `4111 1111 1111 1111` (koi bhi future date aur CVV) use karo.
+8. Purane clone par `git pull` ke baad `npm install` aur `npm run tenant:sync-indexes -w server` zaroor chalao (naye collections ke indexes).
+
 ## Agar kuch galat ho
 
 | Problem | Kya karein |
@@ -183,7 +198,8 @@ Address mein **school ka slug + `.localhost`** zaroori hai (sirf `localhost:5173
 | 3 | Academic setup, Teachers/Staff, Transport, Students (import/export, promote + Undo Services, Mark Left/TC, Bonafide, Recycle Bin, ID cards, parent/teacher logins) |
 | 4 | Fee Setup, Fee policies, Fee Generation (+Undo), student Fees section (extra charge, write-off, regenerate) |
 | 5 | Collect Fee (Cash / UPI QR / Cheque), receipts (Half-A4 + QR verify), Void, Advance Credit, Settings → Payments (UPI ID), Reports (payments + PDF, defaulters, items sold), Detailed Concessions |
-| 6–9 | Planned: Razorpay test mode, attendance/exams/timetable, analytics/WhatsApp, backup/PWA |
+| 6 | Razorpay **test mode**: Settings → Payment Gateway (test keys ya OAuth, online payments switch), Parent portal **Fees & receipts + Pay online**, webhook, automatic reconciliation, refunds (Super Admin), Reports → Online payments |
+| 7–9 | Planned: attendance/exams/timetable/portals, analytics/WhatsApp, backup/PWA |
 
 ## Version history
 
@@ -191,3 +207,5 @@ Address mein **school ka slug + `.localhost`** zaroori hai (sirf `localhost:5173
 |---|---|---|
 | 2027-01-01 | 5 start | Pehla version: clone + setup + run guide; `tenant:sync-indexes` step add kiya |
 | 2027-01-01 | 5 complete | Collect Fee, receipts, reports add hue; purane clone par `git pull` ke baad `npm install` aur `npm run tenant:sync-indexes -w server` chalao (naye collections ke indexes); UPI ID ke liye Settings → Payments |
+| 2027-01-01 | 6 — Razorpay | Razorpay test-mode setup steps add hue (Optional section); parent ke liye Fees & receipts + Pay online; `INTEGRATION_ENCRYPTION_KEY` (recommended) |
+| 2027-01-01 | 6 complete | Razorpay step list re-checked; account id ab exclusive nahi hai; `tenant:sync-indexes` phir chalana (payment_intents, refunds, webhook_events) |

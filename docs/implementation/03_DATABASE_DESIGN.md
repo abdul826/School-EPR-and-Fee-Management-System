@@ -21,7 +21,7 @@
 | `platform_admins` | `fullName`, `email`, `passwordHash` (select:false), `isActive`, `mustChangePassword`, `sessionVersion`, `failedLogins`, `lockedUntil`, `passwordChangedAt`, `lastLoginAt` | `email` unique | 2 (implemented M2.2) |
 | `platform_sessions` | `adminId`, `tokenHash`, `familyId`, `expiresAt`, `revokedAt` | `tokenHash` unique, TTL `expiresAt` | 2 |
 | `platform_audit_logs` | `actorId`, `action`, `tenantId?`, `metadata`, `ip`, `createdAt` | `{tenantId, createdAt}` | 1 |
-| `payment_gateway_links` | `tenantId`, `provider:'RAZORPAY'`, `strategy:'OAUTH'|'DEV_TEST_KEYS'`, `mode:'test'|'live'`, `accountId`, `publicKey`, `encryptedSecrets{iv,tag,data,keyVersion}`, `tokenExpiresAt`, `status` | `{provider, accountId}` unique sparse, `{tenantId, provider}` unique | 6 |
+| `payment_gateway_links` | `tenantId`, `provider:'RAZORPAY'`, `strategy:'OAUTH'|'DEV_TEST_KEYS'`, `mode:'test'|'live'`, `accountId`, `publicKey`, `encryptedSecrets{iv,tag,data,keyVersion}`, `tokenExpiresAt`, `status` | `{provider, accountId, status}` (routing hint, not unique; ADR-032), `{tenantId, provider}` unique | 6 |
 
 ## B. Tenant DB — `erp_t_<slug>`
 

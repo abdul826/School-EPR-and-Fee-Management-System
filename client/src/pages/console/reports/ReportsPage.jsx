@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Download } from 'lucide-react';
-import { useAcademicYearsQuery, useClassesQuery, useDefaultersReportQuery, useItemsSoldReportQuery, usePaymentsReportQuery } from '@/api/erpApi';
+import { useAcademicYearsQuery, useClassesQuery, useDefaultersReportQuery, useItemsSoldReportQuery, useOnlinePaymentsReportQuery, usePaymentsReportQuery } from '@/api/erpApi';
 import { formatINR } from '@/lib/format';
 import { formatPeriod, sessionPeriods } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -16,9 +16,10 @@ import { DataTable, MODE_LABELS, Pager, Stat, clean, pdfUrl } from './shared';
 const TABS = [
   { key: 'payments', label: 'Payments' },
   { key: 'defaulters', label: 'Defaulters' },
+  { key: 'online', label: 'Online payments' },
   { key: 'items', label: 'Items sold' },
 ];
-const STATUS = { SUCCESS: ['Paid', 'success'], PENDING_CLEARANCE: ['Cheque pending', 'warning'], VOIDED: ['VOID', 'danger'], BOUNCED: ['Bounced', 'danger'] };
+const STATUS = { SUCCESS: ['Paid', 'success'], PENDING_CLEARANCE: ['Cheque pending', 'warning'], VOIDED: ['VOID', 'danger'], BOUNCED: ['Bounced', 'danger'], REFUNDED: ['Refunded', 'danger'] };
 const openPdf = (url) => window.open(url, '_blank', 'noopener');
 const rangeError = (from, to) => (from && to && to < from ? 'The end date cannot be before the start date.' : null);
 
@@ -56,6 +57,7 @@ function PaymentsReport() {
             <option value="VOIDED">Voided</option>
             <option value="PENDING_CLEARANCE">Cheque pending</option>
             <option value="BOUNCED">Bounced</option>
+            <option value="REFUNDED">Refunded</option>
           </Select>
         </FormField>
         <FormField label="Class">
@@ -92,13 +94,15 @@ function PaymentsReport() {
       {invalid && <Alert>{invalid}</Alert>}
       {isError && <Alert>{error?.message ?? 'Could not load the report.'}</Alert>}
       {summary && (
-        <dl aria-label="Totals" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <dl aria-label="Totals" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           <Stat label="Total collected" value={summary.collectedPaise} tone="text-emerald-700" />
           <Stat label="Cash" value={summary.byMethod.CASH} />
           <Stat label="UPI" value={summary.byMethod.UPI} />
           <Stat label="Cheque" value={summary.byMethod.CHEQUE} />
+          <Stat label="Online (Razorpay)" value={summary.byMethod.RAZORPAY ?? 0} />
           <Stat label="Advance credit used" value={summary.creditUsedPaise} />
           <Stat label="Voided" value={`${summary.voided.count} (${formatINR(summary.voided.amountPaise)})`} tone="text-rose-700" />
+          {summary.refunded && <Stat label="Refunded" value={`${summary.refunded.count} (${formatINR(summary.refunded.amountPaise)})`} tone="text-rose-700" />}
         </dl>
       )}
       {isFetching && !data && <Spinner />}
@@ -142,6 +146,116 @@ function PaymentsReport() {
             })}
           />
           <Pager meta={data.meta} onPage={(page) => setFilters((f) => ({ ...f, page }))} />
+        </>
+      )}
+    </div>
+  );
+}
+
+const REFUND_STATUS = { COMPLETE: ['Refunded', 'success'], PENDING: ['In progress', 'warning'], REVERSAL_FAILED: ['Needs attention', 'danger'], FAILED: ['Failed', 'danger'] };
+
+/** Razorpay payments of the session, the refunds made, and the orders still waiting for a payment. */
+function OnlinePaymentsReport() {
+  const [filters, setFilters] = useState({ dateFrom: '', dateTo: '', status: 'ALL', page: 1 });
+  const set = (patch) => setFilters((f) => ({ ...f, page: 1, ...patch }));
+  const invalid = rangeError(filters.dateFrom, filters.dateTo);
+  const { data, isFetching, isError, error } = useOnlinePaymentsReportQuery(clean(filters), { skip: Boolean(invalid) });
+  const summary = data?.meta.summary;
+
+  return (
+    <div className="space-y-4">
+      <section aria-label="Filters" className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-3">
+        <FormField label="From date">
+          <Input type="date" value={filters.dateFrom} onChange={(e) => set({ dateFrom: e.target.value })} />
+        </FormField>
+        <FormField label="To date">
+          <Input type="date" value={filters.dateTo} onChange={(e) => set({ dateTo: e.target.value })} />
+        </FormField>
+        <FormField label="Status">
+          <Select value={filters.status} onChange={(e) => set({ status: e.target.value })}>
+            <option value="ALL">All</option>
+            <option value="SUCCESS">Paid</option>
+            <option value="REFUNDED">Refunded</option>
+          </Select>
+        </FormField>
+      </section>
+      {invalid && <Alert>{invalid}</Alert>}
+      {isError && <Alert>{error?.message ?? 'Could not load the report.'}</Alert>}
+      {isFetching && !data && <Spinner />}
+      {data && (
+        <>
+          <dl aria-label="Totals" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Stat label="Received online" value={summary.byMethod.RAZORPAY ?? 0} tone="text-emerald-700" />
+            <Stat label="Refunded" value={`${summary.refunded?.count ?? 0} (${formatINR(summary.refunded?.amountPaise ?? 0)})`} tone="text-rose-700" />
+            <Stat label="Orders waiting" value={String(data.intents.CREATED.count)} />
+            <Stat label="Orders expired" value={String(data.intents.EXPIRED.count)} />
+            <Stat label="Paid but not booked" value={String(data.intents.NEEDS_ATTENTION?.count ?? 0)} tone={data.intents.NEEDS_ATTENTION?.count ? 'text-rose-700' : undefined} />
+          </dl>
+          <DataTable
+            label="Online payments"
+            empty="No online payments yet."
+            columns={[
+              { key: 'receipt', label: 'Receipt' },
+              { key: 'date', label: 'Date' },
+              { key: 'student', label: 'Student' },
+              { key: 'cls', label: 'Class' },
+              { key: 'rzp', label: 'Razorpay payment' },
+              { key: 'status', label: 'Status' },
+              { key: 'amount', label: 'Amount', align: 'right' },
+            ]}
+            rows={data.items.map((p) => {
+              const [label, tone] = STATUS[p.status] ?? [p.status, 'neutral'];
+              return {
+                key: p.id,
+                cells: {
+                  receipt: <span className="font-mono text-xs">{p.receiptNo ?? '—'}</span>,
+                  date: formatDate(p.paymentDate),
+                  student: (
+                    <>
+                      {p.student.name} <span className="text-xs text-muted-foreground">({p.student.admissionNo})</span>
+                    </>
+                  ),
+                  cls: [p.className, p.sectionName].filter(Boolean).join(' – '),
+                  rzp: <span className="font-mono text-xs">{p.razorpayPaymentId}</span>,
+                  status: <Badge tone={tone}>{label}</Badge>,
+                  amount: formatINR(p.amountPaise),
+                },
+              };
+            })}
+          />
+          <Pager meta={data.meta} onPage={(page) => setFilters((f) => ({ ...f, page }))} />
+          <h3 className="font-semibold">Refunds</h3>
+          <DataTable
+            label="Refunds"
+            empty="No refunds."
+            columns={[
+              { key: 'date', label: 'Date' },
+              { key: 'receipt', label: 'Receipt' },
+              { key: 'source', label: 'Made in' },
+              { key: 'status', label: 'Status' },
+              { key: 'reason', label: 'Reason' },
+              { key: 'amount', label: 'Amount', align: 'right' },
+            ]}
+            rows={data.refunds.map((r) => {
+              const [label, tone] = REFUND_STATUS[r.status] ?? [r.status, 'neutral'];
+              return {
+                key: r.id,
+                cells: {
+                  date: formatDate(r.createdAt),
+                  receipt: <span className="font-mono text-xs">{r.receiptNo ?? '—'}</span>,
+                  source: r.source === 'RAZORPAY' ? 'Razorpay dashboard' : 'This app',
+                  status: (
+                    <>
+                      <Badge tone={tone}>{label}</Badge>
+                      {r.status === 'REVERSAL_FAILED' && <span className="ml-2 text-xs text-muted-foreground">It will be completed automatically; see Settings → Payment Gateway.</span>}
+                    </>
+                  ),
+                  reason: r.reason ?? r.error ?? '',
+                  amount: formatINR(r.amountPaise),
+                },
+              };
+            })}
+          />
         </>
       )}
     </div>
@@ -304,7 +418,7 @@ export function ReportsPage() {
           </button>
         ))}
       </div>
-      {tab === 'payments' ? <PaymentsReport /> : tab === 'defaulters' ? <DefaultersReport /> : <ItemsSoldReport />}
+      {tab === 'payments' ? <PaymentsReport /> : tab === 'defaulters' ? <DefaultersReport /> : tab === 'online' ? <OnlinePaymentsReport /> : <ItemsSoldReport />}
     </section>
   );
 }

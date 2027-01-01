@@ -1,6 +1,6 @@
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate } from 'react-router';
-import { Construction, LogOut } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
+import { Construction, LogOut, Wallet } from 'lucide-react';
 import { logout, selectUser } from '@/store/authSlice';
 import { selectBranding } from '@/store/tenantSlice';
 import { ROLE_LABELS } from '@/lib/roles';
@@ -9,7 +9,7 @@ import { TeacherClassList } from './TeacherClassList';
 
 const portals = {
   teacher: { title: 'Teacher Portal', phase: 7, text: 'Timetable, attendance, homework, marks entry and messages.' },
-  parent: { title: 'Parent Portal', phase: 7, text: 'Fees and receipts, attendance, results, homework and timetable for your children.' },
+  parent: { title: 'Parent Portal', phase: 7, text: 'Attendance, results, homework and timetable for your children. Fees and receipts are already available above.' },
 };
 
 /** Honest placeholder for the Teacher / Parent portals until Phase 7 delivers them. */
@@ -36,6 +36,15 @@ export function PortalPlaceholderPage({ kind }) {
       </header>
       <main className="mx-auto max-w-2xl p-4 sm:p-8">
         <h1 className="text-2xl font-bold tracking-tight">{portal.title}</h1>
+        {kind === 'parent' && user?.role === 'PARENT' && (
+          <Link to="/portal/fees" className="mt-6 flex items-center gap-3 rounded-xl border bg-card p-4 shadow-sm hover:bg-muted/50">
+            <Wallet className="size-6 text-primary" aria-hidden="true" />
+            <span>
+              <span className="block font-medium">Fees &amp; receipts</span>
+              <span className="block text-sm text-muted-foreground">See what is due, pay online and download receipts.</span>
+            </span>
+          </Link>
+        )}
         <div className="mt-6 flex flex-col items-center rounded-xl border bg-card px-6 py-14 text-center shadow-sm">
           <Construction className="mb-3 size-8 text-muted-foreground" aria-hidden="true" />
           <p className="font-medium">The full {portal.title} is planned for Phase {portal.phase}.</p>

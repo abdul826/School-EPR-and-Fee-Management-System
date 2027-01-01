@@ -57,6 +57,10 @@ export const schoolSettingsSchema = new mongoose.Schema(
       upiPayeeName: { type: String, trim: true, maxlength: 100 },
       receiptPrefix: { type: String, trim: true, uppercase: true, maxlength: 8, default: 'RCP' },
     },
+    // Online payments (Phase 6): can be turned on only while a gateway link is ACTIVE.
+    paymentsOnline: {
+      enabled: { type: Boolean, default: false },
+    },
     // Fee rules are per school and audited on every change (ADR-018); nothing is hardcoded.
     feePolicies: {
       lateFee: {

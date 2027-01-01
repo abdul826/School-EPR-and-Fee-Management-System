@@ -86,7 +86,19 @@ Milestones (planned 2027-01-01): M5.1 payment engine (cash / UPI, FIFO, credit w
 | M5.6 Client Reports (Payments with filters, receipt range, void badge, PDF; Defaulters with PDF; Items sold) and Detailed Concessions page | Completed | 119 client tests |
 | M5.7 Phase 5 verification: authz matrix for payments / receipts / reports (9 callers), 8 of 9 mutation checks caught (the survivor is a defence-in-depth wallet lock), independent code review (5 findings, all fixed, ADR-031), browser check on demo-school | Completed | 385 server + 120 client tests |
 
-## Phase 6–9 — Planned
+## Phase 6 — Razorpay TEST MODE — **Completed** (branch `phase-6/razorpay`, awaiting push / PR approval; Phase 5 was merged as PR #4)
+Milestones (planned 2027-01-01): M6.1 gateway link, encrypted secrets, OAuth + test-key connection · M6.2 online orders, verify, idempotent settlement, parent fee APIs · M6.3 webhook · M6.4 refunds, reconciliation job, online report · M6.5 client (Settings → Payment Gateway, Parent portal Pay Online, Reports) · M6.6 verification.
+
+| Milestone | Status | Notes |
+|---|---|---|
+| M6.1 Gateway link: platform `payment_gateway_links` (account id unique, routes webhooks), AES-256-GCM encrypted secrets bound to the school, connect with Razorpay TEST keys (checked against Razorpay) or OAuth (signed state, token refresh), live keys / live tokens refused (`RAZORPAY_ALLOW_LIVE=false`), disconnect wipes secrets, online payments switch, Super Admin only | Completed | 9 new server tests; fake Razorpay server for tests |
+| M6.2 Online payments: server-computed order amount at the school's own Razorpay account (advance credit taken off, repeat tap reuses the open order), checkout verify (HMAC + confirmed with Razorpay, authorized payments captured), one idempotent settlement shared with webhook / reconciliation (unique Razorpay payment id), receipt marked online, staff cannot void an online payment, parent APIs: children with dues, fees, payments, receipt PDF, payment progress | Completed | 13 new server tests |
+| M6.3 Webhook `POST /webhooks/razorpay`: raw-body signature checked with the school's own secret only after the school is found from the account id, each event id processed once (`webhook_events`), payment.captured / order.paid settle through the same idempotent path as verify, payment.failed noted, an event that failed is forgotten so Razorpay's retry works, other school's payments ignored | Completed | 9 new server tests |
+| M6.4 Refunds (full, School Super Admin only; checked before money moves, idempotent at Razorpay, a refund sent but not booked stays visible and is completed by the job), dashboard refunds booked from the webhook (partial ones only noted), void now shares one reversal with refund, reconciliation job (settles captured-but-unreported payments, expires unpaid orders, completes stuck refunds; Redis-locked timer + support button), `/reports/online-payments` and Online totals in payment reports | Completed | 10 new server tests |
+| M6.5 Client: Settings → Payment Gateway (Super Admin only: test keys / Razorpay login, secrets never shown, disconnect with confirmation, online payments switch, webhook details, check-pending button), Parent portal **Fees & receipts** (children, dues, bills, payments, receipt PDF) with **Pay online** through Razorpay Checkout (server-made order, verify, honest pending / dismissed states), Refund button for online payments (Super Admin only, no Void), Reports → Online payments (payments, refunds needing attention, open orders) | Completed | 15 new client tests (135 total) |
+| M6.6 Phase 6 verification: authz matrix for 19 Phase 6 routes × 9 callers, 15 mutation checks (all caught), independent code review (7 findings, all fixed, ADR-032), browser check on demo-school (connect, parent Fees & receipts, order at the gateway, signed webhook settles, receipt RCP-00002) | Completed | 451 server + 137 client tests |
+
+## Phase 7–9 — Planned
 See roadmap. Phase 10 (AWS deployment) — Deferred.
 
 ## Business decisions — **Recorded 2026-12-31**

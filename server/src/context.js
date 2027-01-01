@@ -4,6 +4,7 @@ import { createRedisClient } from './lib/redis.js';
 import { buildPlatformModels } from './db/platform/models.js';
 import { TenantConnectionManager } from './db/tenant/connectionManager.js';
 import { TenantDirectory } from './tenancy/tenantDirectory.js';
+import { createRazorpayClient } from './integrations/razorpay/client.js';
 import './db/tenant/models/index.js';
 
 /**
@@ -51,6 +52,7 @@ export async function createContext(config, { logger } = {}) {
     connections,
     directory,
     redis,
+    razorpay: createRazorpayClient(config),
     async close() {
       connections.clear();
       await Promise.allSettled([platformConnection.close(), redis.quit()]);

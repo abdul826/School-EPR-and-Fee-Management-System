@@ -13,6 +13,7 @@ const named = (loader, name) => lazy(() => loader().then((m) => ({ default: m[na
 const StaffConsoleLayout = named(() => import('@/layouts/StaffConsoleLayout'), 'StaffConsoleLayout');
 const LoginPage = named(() => import('@/pages/auth/LoginPage'), 'LoginPage');
 const ChangePasswordPage = named(() => import('@/pages/auth/ChangePasswordPage'), 'ChangePasswordPage');
+const ParentFeesPage = named(() => import('@/pages/portal/ParentFeesPage'), 'ParentFeesPage');
 const PortalPlaceholderPage = named(() => import('@/pages/portal/PortalPlaceholderPage'), 'PortalPlaceholderPage');
 const PublicHomePage = named(() => import('@/pages/public/PublicHomePage'), 'PublicHomePage');
 const ApplyPage = named(() => import('@/pages/public/ApplyPage'), 'ApplyPage');
@@ -133,6 +134,14 @@ export function AppRoutes() {
             element={
               <RequireAuth roles={['TEACHER']}>
                 <PortalPlaceholderPage kind="teacher" />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/portal/fees"
+            element={
+              <RequireAuth roles={['PARENT']}>
+                <ParentFeesPage />
               </RequireAuth>
             }
           />

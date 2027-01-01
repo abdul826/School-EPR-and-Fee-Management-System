@@ -382,3 +382,46 @@ Note: one full server run timed out two suites because the laptop slept (test cl
 | Independent code review (`git diff main...phase-5/collection`): 5 findings fixed with tests — wallet guard on students created before Phase 5 (409 on overpayment / void), idempotency key released after commit (now stored inside the money transaction), Items sold counted late fees as collected, collection PDF aggregation too large, default cash ignored advance credit. Reverting the wallet fix fails the new test | ✅ |
 | Browser check on demo-school: Settings → Payments saved, Collect Fee search, ₹1,400 cash (May bill + frozen late fee) → receipt RCP-00001 and printable Half-A4 page with QR | ✅ |
 | **Totals** | **385 server + 120 client**, lint clean, production build passed |
+
+## 2027-01-01 — Milestone M6.1 (Razorpay gateway link) — branch `phase-6/razorpay`
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/gateway.integration.test.js` — Super Admin only (admin / teacher 403); key format, live keys refused (`LIVE_MODE_BLOCKED`), keys Razorpay rejects (400); secrets stored encrypted, never returned, bound to the school and the key (other school / other key cannot decrypt); one Razorpay account per school (409); online payments switch needs a connection, disconnect turns it off and wipes secrets, reconnect works; OAuth: needs the platform client, Razorpay authorize URL, callback stores tokens for the school in the signed state and redirects back, tokens renew before expiry, forged / tampered / expired state and live tokens refused | 9 | ✅ |
+
+## 2027-01-01 — Milestone M6.2 (Online orders, verify, settlement, parent fee APIs)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/onlinePayments.integration.test.js` — amount worked out on the server (a client amount is ignored), order notes carry school / student, repeat tap reuses the open order, another month has its own amount, advance credit reduces the amount; staff / teacher 403, another parent's child 404, online switch off 409, nothing due 409, bad month 400; verify settles oldest dues, receipt shows online payment and Razorpay id, repeat verify returns the same payment (no second payment or audit entry); wrong / missing signature, another parent, payment of another order all refused with nothing settled; payment not captured refused, authorized payment captured through Razorpay; partial capture settles what Razorpay captured; 3 simultaneous verifies create one payment and one receipt; cash received = paid on bills + wallet; staff void of an online payment 409 `USE_REFUND`; parent portal: own children with dues, progress of an online payment, fees / payments / receipt PDF of own child only, other parent 404, staff 403, anonymous 401 | 13 | ✅ |
+
+## 2027-01-01 — Milestone M6.3 (Razorpay webhook)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/webhook.integration.test.js` — captured payment settles, repeated event id answered from the stored result (one payment, one event record); payment.captured then order.paid for the same payment pays once; signature checked first (bad / missing / other school's secret / body changed after signing / no event id all 400, nothing stored); unknown or malformed account 404 / 400; School B's account cannot settle School A's order (ignored), School A's account with School B's secret refused, payment noted for another school ignored; verify + webhook + verify + webhook at the same moment give one payment and one receipt; failed attempt noted without closing the order and a later capture still settles; unhandled events ignored, payment not captured not settled; event that failed (gateway error 502) is forgotten and the retry settles | 9 | ✅ |
+
+## 2027-01-01 — Milestone M6.4 (Refunds, reconciliation, online payments report)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/refunds.integration.test.js` — refund: Super Admin only (admin / teacher / parent 403), reason required, cash payment 409 `NOT_ONLINE`; refund calls Razorpay once with an idempotency header, bills unpaid and unlocked again, receipt VOID, payment kept as REFUNDED, audited, second refund 409; blocked by a later payment on the same bills (409, Razorpay never called); Razorpay refusing keeps everything and the refund can be retried; refund sent but not booked (forced database error) gives `REFUND_NOT_BOOKED`, stays REVERSAL_FAILED and the reconciliation completes it; refund made in the Razorpay dashboard booked from the webhook once, partial refund only noted, unknown payment ignored; reconciliation settles a captured payment nobody reported (not before 2 minutes, only once), expires an unpaid order and leaves a fresh one, staff only; online payments report with refunds and open orders, teacher 403, payments report filters by method / REFUNDED, PDF works | 10 | ✅ |
+| Regression: payments, void, receipts, reports, authz matrix (104 tests across the re-run suites) | — | ✅ |
+
+## 2027-01-01 — Milestone M6.5 (Client: Payment Gateway, parent Fees & receipts, Pay online, refunds, online report)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/gateway.test.jsx` — Payment Gateway tab hidden from School Admin; test keys connect (a rejected key shows Razorpay's message and keeps what was typed, success hides every secret); online switch, webhook URL and events, "check pending payments" result; disconnect needs a confirmation and the switch is disabled when not connected; Razorpay login button and a failed-return message; parent portal: children with dues, bills, receipt link; Pay online asks the server for the order without sending an amount, opens Checkout with the server's order, confirms and offers the receipt; an unconfirmed payment is not shown as paid and says not to pay twice; closing Checkout asks the server and is honest when nothing was paid; order errors shown, no online button when the school has not enabled it; parents only; staff: Refund only for the Super Admin and only for online payments (no Void), refund needs a reason; Reports → Online payments with refunds needing attention | 15 | ✅ |
+| Client full run, lint, production build | 135 tests | ✅ |
+
+## 2027-01-01 — Milestone M6.6 (Phase 6 verification)
+
+| Check | Result |
+|---|---|
+| Authz matrix: 19 Phase 6 routes × 9 callers (gateway connection and refunds Super Admin only, paying online and parent fee screens parents only, reports staff, webhook / OAuth callback public but proven) | ✅ 19 |
+| Mutation checks (code broken on purpose): webhook signature check removed, other-school payment note ignored, settlement race winner not returned, checkout signature not checked, verify by another parent, uncaptured payment settled, payment of another order accepted, refund pre-check removed, refund opened to School Admin, online payment voidable, live keys accepted, secrets not bound to the school, OAuth state signature not checked, parent sees any child's fees, order amount ignoring advance credit | all 15 **caught** |
+| Independent code review (`git diff main...phase-6/razorpay`): 7 findings fixed with tests — refund whose answer was lost no longer allows a second attempt and is resolved by asking Razorpay, refund events from the webhook are re-fetched from Razorpay and partial refunds add up, account id no longer exclusive (webhook belongs to the school whose secret signed it; unknown account = wrong signature), nothing done before the webhook signature is proven and token refresh is locked, a stuck webhook event is taken over after 2 minutes, captured money that cannot be booked stays on a NEEDS_ATTENTION list, parent success banner kept and the Pay button shows exactly what the server will charge | ✅ |
+| Config: production needs `INTEGRATION_ENCRYPTION_KEY`, Razorpay stays in test mode unless `RAZORPAY_ALLOW_LIVE` is set | ✅ |
+| Browser check on demo-school (local stand-in for the Razorpay API; Razorpay's hosted Checkout cannot accept a fake order): Settings → Payment Gateway connects, parent login shows Fees & receipts, Pay online creates a ₹1,750 order at the gateway (same amount as the button), a signed `payment.captured` webhook settles it, all bills Paid and receipt RCP-00002 appears as Online | ✅ |
+| **Totals** | **451 server + 137 client**, lint clean, production build passed |

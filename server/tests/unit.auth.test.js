@@ -39,9 +39,17 @@ describe('auth config guards', () => {
   });
 
   it('enforces production-only safety settings', () => {
-    expect(() => loadConfig({ ...TEST_SECRETS, NODE_ENV: 'production', BCRYPT_COST: '10' })).toThrow(/BCRYPT_COST/);
-    expect(() => loadConfig({ ...TEST_SECRETS, NODE_ENV: 'production', COOKIE_SECURE: 'false' })).toThrow(/COOKIE_SECURE/);
-    expect(loadConfig({ ...TEST_SECRETS, NODE_ENV: 'production' }).auth.cookieSecure).toBe(true);
+    const KEY = 'production-integration-key-0123456789abcdef';
+    expect(() => loadConfig({ ...TEST_SECRETS, NODE_ENV: 'production', INTEGRATION_ENCRYPTION_KEY: KEY, BCRYPT_COST: '10' })).toThrow(/BCRYPT_COST/);
+    expect(() => loadConfig({ ...TEST_SECRETS, NODE_ENV: 'production', INTEGRATION_ENCRYPTION_KEY: KEY, COOKIE_SECURE: 'false' })).toThrow(/COOKIE_SECURE/);
+    expect(() => loadConfig({ ...TEST_SECRETS, NODE_ENV: 'production' })).toThrow(/INTEGRATION_ENCRYPTION_KEY/);
+    expect(loadConfig({ ...TEST_SECRETS, NODE_ENV: 'production', INTEGRATION_ENCRYPTION_KEY: KEY }).auth.cookieSecure).toBe(true);
     expect(loadConfig({ ...TEST_SECRETS, NODE_ENV: 'development' }).auth.cookieSecure).toBe(false);
+  });
+
+  it('keeps Razorpay in test mode unless the platform owner explicitly allows live', () => {
+    expect(loadConfig({ ...TEST_SECRETS }).integrations.razorpay.allowLive).toBe(false);
+    expect(loadConfig({ ...TEST_SECRETS, RAZORPAY_ALLOW_LIVE: 'true' }).integrations.razorpay.allowLive).toBe(true);
+    expect(() => loadConfig({ ...TEST_SECRETS, INTEGRATION_ENCRYPTION_KEY: 'too-short' })).toThrow(/INTEGRATION_ENCRYPTION_KEY/);
   });
 });

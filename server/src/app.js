@@ -23,6 +23,8 @@ import { promotionRoutes } from './modules/students/promotion.routes.js';
 import { feeRoutes } from './modules/fees/fees.routes.js';
 import { reportRoutes } from './modules/reports/reports.routes.js';
 import { paymentRoutes, publicReceiptRoutes, receiptRoutes } from './modules/payments/payments.routes.js';
+import { onlinePaymentRoutes, portalRoutes } from './modules/payments/portal.routes.js';
+import { integrationRoutes, razorpayOAuthCallbackRoutes, webhookRoutes } from './modules/integrations/integrations.routes.js';
 
 /** Allows configured origins plus `<base>` / `<slug>.<base>` (https only in production). */
 export function buildOriginChecker({ origins, baseDomain, isProduction }) {
@@ -73,12 +75,24 @@ export function createApp(ctx) {
       origin: (origin, cb) => (isAllowedOrigin(origin) ? cb(null, true) : cb(new Error('CORS_ORIGIN_DENIED'))),
     })
   );
-  app.use(express.json({ limit: '1mb' }));
+  // Webhook signatures are computed over the exact bytes Razorpay sent, so keep them for that route.
+  app.use(
+    express.json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        if (req.originalUrl.startsWith('/api/v1/webhooks/')) req.rawBody = buf;
+      },
+    })
+  );
   app.use(cookieParser());
 
   const api = express.Router();
   api.use('/health', healthRoutes({ platformConnection: ctx.platformConnection, redis: ctx.redis }));
   api.use('/platform', platformRoutes(ctx));
+  // Gateway webhooks carry no school host: the school comes from the verified account id.
+  api.use('/webhooks', webhookRoutes(ctx));
+  // Razorpay sends the school owner back here; the school comes from the signed state, not from the host.
+  api.use('/integrations/razorpay/callback', razorpayOAuthCallbackRoutes(ctx));
 
   const tenantScoped = express.Router();
   tenantScoped.use(
@@ -103,6 +117,9 @@ export function createApp(ctx) {
   tenantScoped.use('/certificates', certificateRoutes(ctx));
   tenantScoped.use('/recycle-bin', recycleBinRoutes(ctx));
   tenantScoped.use('/fees', feeRoutes(ctx));
+  tenantScoped.use('/integrations', integrationRoutes(ctx));
+  tenantScoped.use('/payments/online', onlinePaymentRoutes(ctx));
+  tenantScoped.use('/portal', portalRoutes(ctx));
   tenantScoped.use('/payments', paymentRoutes(ctx));
   tenantScoped.use('/reports', reportRoutes(ctx));
   tenantScoped.use('/receipts', receiptRoutes(ctx));

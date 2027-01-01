@@ -3,6 +3,7 @@ import { requestMeta } from '../../lib/audit.js';
 import { csrfProtection } from '../../auth/csrf.js';
 import { authenticate, requireRole } from '../../middleware/authenticate.js';
 import * as payments from './payments.service.js';
+import { refundOnlinePayment } from './refunds.service.js';
 import { buildReceiptPdf } from './receiptPdf.js';
 
 const STAFF = ['SCHOOL_SUPER_ADMIN', 'SCHOOL_ADMIN'];
@@ -33,6 +34,10 @@ export function paymentRoutes(ctx) {
   });
   router.post('/:id/void', async (req, res) => {
     res.json({ success: true, data: await payments.voidPayment(ctx, req.tenant, req.auth, req.params.id, req.body, requestMeta(req)) });
+  });
+  // Returning money through the gateway is a financial decision: School Super Admin only.
+  router.post('/:id/refund', requireRole('SCHOOL_SUPER_ADMIN'), async (req, res) => {
+    res.json({ success: true, data: await refundOnlinePayment(ctx, req.tenant, req.auth, req.params.id, req.body, requestMeta(req)) });
   });
   router.post('/:id/cheque/clear', async (req, res) => {
     res.json({ success: true, data: await payments.clearCheque(ctx, req.tenant, req.auth, req.params.id, req.body, requestMeta(req)) });

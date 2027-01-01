@@ -62,11 +62,38 @@ export const platformAdminSchema = new mongoose.Schema(
 
 export const platformSessionSchema = buildRefreshSessionSchema('adminId', 'platform_sessions');
 
+export const GATEWAY_STATUSES = Object.freeze(['ACTIVE', 'DISCONNECTED']);
+
+/**
+ * Links a school to its own Razorpay merchant account. The account id routes webhooks to the right school,
+ * so it is unique across the platform; secrets are stored encrypted and never returned by any API.
+ */
+export const paymentGatewayLinkSchema = new mongoose.Schema(
+  {
+    tenantId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    provider: { type: String, enum: ['RAZORPAY'], default: 'RAZORPAY' },
+    strategy: { type: String, enum: ['OAUTH', 'DEV_TEST_KEYS'], required: true },
+    mode: { type: String, enum: ['test', 'live'], default: 'test' },
+    accountId: { type: String, trim: true, maxlength: 60 },
+    keyId: { type: String, trim: true, maxlength: 80 },
+    encryptedSecrets: { iv: String, tag: String, data: String, keyVersion: Number },
+    tokenExpiresAt: Date,
+    status: { type: String, enum: GATEWAY_STATUSES, default: 'ACTIVE' },
+    connectedBy: { type: mongoose.Schema.Types.ObjectId },
+    connectedAt: Date,
+  },
+  { timestamps: true, collection: 'payment_gateway_links' }
+);
+
+paymentGatewayLinkSchema.index({ tenantId: 1, provider: 1 }, { unique: true });
+paymentGatewayLinkSchema.index({ provider: 1, accountId: 1, status: 1 });
+
 export function buildPlatformModels(connection) {
   return {
     School: connection.model('School', schoolSchema),
     PlatformAuditLog: connection.model('PlatformAuditLog', platformAuditLogSchema),
     PlatformAdmin: connection.model('PlatformAdmin', platformAdminSchema),
     PlatformSession: connection.model('PlatformSession', platformSessionSchema),
+    PaymentGatewayLink: connection.model('PaymentGatewayLink', paymentGatewayLinkSchema),
   };
 }

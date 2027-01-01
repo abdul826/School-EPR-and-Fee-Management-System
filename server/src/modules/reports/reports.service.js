@@ -10,7 +10,7 @@ import { resolveYear } from '../fees/generation.service.js';
 
 const oid = (v) => new mongoose.Types.ObjectId(String(v));
 const MAX_PDF_ROWS = 5000;
-const METHODS = ['CASH', 'UPI', 'CHEQUE', 'CREDIT'];
+const METHODS = ['CASH', 'UPI', 'CHEQUE', 'CREDIT', 'RAZORPAY'];
 
 const page = { page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(200).default(50) };
 
@@ -21,7 +21,7 @@ const paymentsSchema = z.object({
   dateFrom: isoDate.optional(),
   dateTo: isoDate.optional(),
   method: z.enum([...METHODS, 'ALL']).default('ALL'),
-  status: z.enum(['SUCCESS', 'PENDING_CLEARANCE', 'VOIDED', 'BOUNCED', 'ALL']).default('ALL'),
+  status: z.enum(['SUCCESS', 'PENDING_CLEARANCE', 'VOIDED', 'BOUNCED', 'REFUNDED', 'ALL']).default('ALL'),
   classId: objectId.optional(),
   receiptFrom: z.coerce.number().int().min(1).optional(),
   receiptTo: z.coerce.number().int().min(1).optional(),
@@ -64,7 +64,7 @@ async function paymentsPipeline(tenant, f) {
   // Keep only what a row needs: a 5000-row PDF must stay far below the 16 MB limit of one $facet document.
   pipeline.push({
     $project: {
-      receiptId: 1, receiptNo: 1, receiptSerial: 1, paymentDate: 1, studentId: 1, method: 1, status: 1, amountPaise: 1, creditUsedPaise: 1, utr: 1, 'cheque.number': 1, collectedByName: 1,
+      receiptId: 1, receiptNo: 1, receiptSerial: 1, paymentDate: 1, studentId: 1, method: 1, status: 1, amountPaise: 1, creditUsedPaise: 1, utr: 1, 'cheque.number': 1, collectedByName: 1, 'razorpay.paymentId': 1, 'razorpay.orderId': 1,
       's.firstName': 1, 's.lastName': 1, 's.admissionNo': 1, 'e.classId': 1, 'e.sectionId': 1,
     },
   });
@@ -88,6 +88,7 @@ function paymentRow(p, names) {
     utr: p.utr ?? null,
     cheque: p.cheque?.number ? p.cheque.number : null,
     collectedByName: p.collectedByName ?? null,
+    razorpayPaymentId: p.razorpay?.paymentId ?? null,
   };
 }
 
@@ -98,7 +99,8 @@ async function nameMaps(tenant) {
 
 /** Money summary of a payments report: what was collected per mode (voided and waiting cheques are shown apart). */
 function summarize(groups) {
-  const byMethod = { CASH: 0, UPI: 0, CHEQUE: 0 };
+  const byMethod = { CASH: 0, UPI: 0, CHEQUE: 0, RAZORPAY: 0 };
+  let refunded = { count: 0, amountPaise: 0 };
   let creditUsedPaise = 0;
   let voided = { count: 0, amountPaise: 0 };
   let pendingCheques = { count: 0, amountPaise: 0 };
@@ -109,9 +111,10 @@ function summarize(groups) {
       if (g._id.method in byMethod) byMethod[g._id.method] += g.amount;
       creditUsedPaise += g.credit;
     } else if (g._id.status === 'VOIDED') voided = { count: voided.count + g.n, amountPaise: voided.amountPaise + g.amount };
+    else if (g._id.status === 'REFUNDED') refunded = { count: refunded.count + g.n, amountPaise: refunded.amountPaise + g.amount };
     else if (g._id.status === 'PENDING_CLEARANCE') pendingCheques = { count: pendingCheques.count + g.n, amountPaise: pendingCheques.amountPaise + g.amount };
   }
-  return { count, collectedPaise: sum(Object.values(byMethod)), byMethod, creditUsedPaise, voided, pendingCheques };
+  return { count, collectedPaise: sum(Object.values(byMethod)), byMethod, creditUsedPaise, voided, refunded, pendingCheques };
 }
 
 export async function paymentsReport(tenant, query, { all = false } = {}) {
@@ -133,6 +136,29 @@ export async function paymentsReport(tenant, query, { all = false } = {}) {
   const total = result.total[0]?.n ?? 0;
   if (all && total > MAX_PDF_ROWS) throw Errors.validation([{ path: '', message: `Narrow the filters: a PDF holds at most ${MAX_PDF_ROWS} payments` }]);
   return { items: result.items.map((p) => paymentRow(p, names)), meta: { page: f.page, limit: f.limit, total, summary: summarize(result.groups) }, filters: f };
+}
+
+// ---------- online payments ----------
+
+/** Razorpay payments of a session with what is still open: orders waiting for payment and refunds that need a look. */
+export async function onlinePaymentsReport(tenant, query) {
+  const base = await paymentsReport(tenant, { ...query, method: 'RAZORPAY' });
+  const year = await resolveYear(tenant, base.filters.academicYearId);
+  const { PaymentIntent, Refund, Payment } = tenant.models;
+  const [groups, refunds] = await Promise.all([
+    PaymentIntent.aggregate([{ $match: { academicYearId: year._id } }, { $group: { _id: '$status', count: { $sum: 1 }, amountPaise: { $sum: '$amountPaise' } } }]),
+    Refund.find({}).sort({ createdAt: -1 }).limit(50).lean(),
+  ]);
+  const intents = Object.fromEntries(['CREATED', 'PAID', 'FAILED', 'EXPIRED', 'NEEDS_ATTENTION'].map((k) => [k, { count: 0, amountPaise: 0 }]));
+  for (const g of groups) intents[g._id] = { count: g.count, amountPaise: g.amountPaise };
+  const payments = await Payment.find({ _id: { $in: refunds.map((r) => r.paymentId) } }, { receiptNo: 1, studentId: 1 }).lean();
+  const receiptOf = new Map(payments.map((p) => [String(p._id), p.receiptNo]));
+  return {
+    items: base.items,
+    meta: base.meta,
+    intents,
+    refunds: refunds.map((r) => ({ id: String(r._id), paymentId: String(r.paymentId), receiptNo: receiptOf.get(String(r.paymentId)) ?? null, amountPaise: r.amountPaise, status: r.status, source: r.source, reason: r.reason ?? null, error: r.error ?? null, createdAt: r.createdAt })),
+  };
 }
 
 // ---------- defaulters ----------

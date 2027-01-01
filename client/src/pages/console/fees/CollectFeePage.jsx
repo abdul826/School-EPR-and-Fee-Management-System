@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSelector } from 'react-redux';
 import { Link } from 'react-router';
 import { ArrowLeft, Plus, RefreshCw, Search, Wallet } from 'lucide-react';
 import {
@@ -9,10 +10,12 @@ import {
   useClearChequeMutation,
   useStudentLedgerQuery,
   useStudentPaymentsQuery,
+  useRefundPaymentMutation,
   useRevokeConcessionMutation,
   useStudentsQuery,
   useVoidPaymentMutation,
 } from '@/api/erpApi';
+import { selectUser } from '@/store/authSlice';
 import { formatINR } from '@/lib/format';
 import { formatPeriod, sessionPeriods } from '@/lib/money';
 import { Button } from '@/components/ui/button';
@@ -23,8 +26,8 @@ import { sectionsOf } from '../students/shared';
 import { ActionDialog, AddChargeDialog, Bill, ConcessionDialog, ReasonDialog, RegenerateDialog } from './StudentFeeLedger';
 import { CollectPaymentDialog, ReceiptLinks } from './CollectPaymentDialog';
 
-const MODE = { CASH: 'Cash', UPI: 'UPI', CHEQUE: 'Cheque', CREDIT: 'Advance credit' };
-const STATUS = { SUCCESS: ['Paid', 'success'], PENDING_CLEARANCE: ['Cheque pending', 'warning'], VOIDED: ['VOIDED', 'danger'], BOUNCED: ['Bounced', 'danger'] };
+const MODE = { CASH: 'Cash', UPI: 'UPI', CHEQUE: 'Cheque', CREDIT: 'Advance credit', RAZORPAY: 'Online (Razorpay)' };
+const STATUS = { SUCCESS: ['Paid', 'success'], PENDING_CLEARANCE: ['Cheque pending', 'warning'], VOIDED: ['VOIDED', 'danger'], BOUNCED: ['Bounced', 'danger'], REFUNDED: ['Refunded', 'danger'] };
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
 function StudentSearch({ onPick }) {
@@ -98,6 +101,8 @@ function StudentSearch({ onPick }) {
 function PaymentsList({ studentId }) {
   const { data: payments = [], isLoading } = useStudentPaymentsQuery(studentId);
   const [voidPayment] = useVoidPaymentMutation();
+  const [refundPayment] = useRefundPaymentMutation();
+  const isSuper = useSelector(selectUser)?.role === 'SCHOOL_SUPER_ADMIN';
   const [clear] = useClearChequeMutation();
   const [bounce] = useBounceChequeMutation();
   const [action, setAction] = useState(null);
@@ -121,9 +126,15 @@ function PaymentsList({ studentId }) {
               <Badge tone={tone}>{label}</Badge>
               {p.creditAddedPaise > 0 && <span className="text-xs text-muted-foreground">+{formatINR(p.creditAddedPaise)} credit</span>}
               {p.void && <span className="text-xs text-muted-foreground">{p.void.reason}</span>}
+              {p.refund && <span className="text-xs text-muted-foreground">{p.refund.reason}</span>}
               <span className="ml-auto flex flex-wrap gap-1">
                 {p.receiptId && p.status !== 'PENDING_CLEARANCE' && <ReceiptLinks receiptId={p.receiptId} />}
-                {p.status === 'SUCCESS' && (
+                {p.status === 'SUCCESS' && p.method === 'RAZORPAY' && isSuper && (
+                  <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setAction({ kind: 'refund', payment: p })} aria-label={`Refund payment ${p.receiptNo}`}>
+                    Refund
+                  </Button>
+                )}
+                {p.status === 'SUCCESS' && p.method !== 'RAZORPAY' && (
                   <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setAction({ kind: 'void', payment: p })} aria-label={`Void payment ${p.receiptNo}`}>
                     Void
                   </Button>
@@ -150,6 +161,15 @@ function PaymentsList({ studentId }) {
           submitLabel="Void payment"
           onClose={close}
           onSubmit={(reason) => voidPayment({ id: action.payment.id, reason }).unwrap()}
+        />
+      )}
+      {action?.kind === 'refund' && (
+        <ReasonDialog
+          title={`Refund payment ${action.payment.receiptNo}`}
+          description={`${formatINR(action.payment.amountPaise)} goes back to the parent through Razorpay and the bills become payable again. This cannot be undone.`}
+          submitLabel="Refund"
+          onClose={close}
+          onSubmit={(reason) => refundPayment({ id: action.payment.id, reason }).unwrap()}
         />
       )}
       {action?.kind === 'bounce' && (
