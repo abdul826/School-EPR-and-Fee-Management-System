@@ -208,3 +208,4 @@ Sirf test mode hai, asli paisa nahi katta. Ye sab **optional** hai; iske bina Ca
 | 2027-01-01 | 5 start | Pehla version: clone + setup + run guide; `tenant:sync-indexes` step add kiya |
 | 2027-01-01 | 5 complete | Collect Fee, receipts, reports add hue; purane clone par `git pull` ke baad `npm install` aur `npm run tenant:sync-indexes -w server` chalao (naye collections ke indexes); UPI ID ke liye Settings → Payments |
 | 2027-01-01 | 6 — Razorpay | Razorpay test-mode setup steps add hue (Optional section); parent ke liye Fees & receipts + Pay online; `INTEGRATION_ENCRYPTION_KEY` (recommended) |
+| 2027-01-01 | 6 complete | Razorpay step list re-checked; account id ab exclusive nahi hai; `tenant:sync-indexes` phir chalana (payment_intents, refunds, webhook_events) |
