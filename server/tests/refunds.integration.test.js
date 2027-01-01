@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import crypto from 'node:crypto';
+import mongoose from 'mongoose';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { createTestContext } from './helpers/testContext.js';
@@ -49,7 +50,7 @@ beforeAll(async () => {
   const oldYear = (await A.admin.post('/api/v1/academic-years', { startYear: 2025 })).body.data;
   const tuition = (await A.admin.post('/api/v1/fees/heads', { name: 'Tuition' })).body.data;
   await A.admin.put('/api/v1/fees/structures', { academicYearId: A.year.id, classId: A.classes['Class 1'].id, items: [{ feeHeadId: tuition.id, amountPaise: 100000 }] });
-  for (const k of ['ok', 'cash', 'blocked', 'refused', 'notBooked', 'external', 'partial', 'missed', 'expiring', 'young']) {
+  for (const k of ['ok', 'cash', 'blocked', 'refused', 'notBooked', 'external', 'partial', 'missed', 'expiring', 'young', 'lost', 'lost2', 'attn']) {
     const res = await A.admin.post('/api/v1/students', studentInput(A.classes, { firstName: k[0].toUpperCase() + k.slice(1), admissionDate: '2025-04-01' }));
     s[k] = res.body.data;
     await A.tenant.models.Student.updateOne({ _id: res.body.data.id }, { $set: { admissionAcademicYearId: oldYear.id } });
@@ -148,25 +149,72 @@ describe('refunding an online payment', () => {
   });
 });
 
+describe('a refund whose answer is lost', () => {
+  const ageRefund = (paymentId, minutes) => A.tenant.models.Refund.collection.updateOne({ paymentId: new mongoose.Types.ObjectId(paymentId) }, { $set: { createdAt: new Date(Date.now() - minutes * 60_000) } });
+
+  it('stays pending without allowing a second refund, and the job books it when Razorpay did refund', async () => {
+    const online = await onlinePay('lost');
+    fake.state.refundThenError = true;
+    const res = await refund(A.superAdmin, online);
+    fake.state.refundThenError = false;
+    expect(res.status).toBe(502);
+    expect(res.body.error.code).toBe('REFUND_UNCONFIRMED');
+    expect(await refundDoc(online.id)).toMatchObject({ status: 'PENDING', error: expect.any(String) });
+    expect((await A.tenant.models.Payment.findById(online.id).lean()).status).toBe('SUCCESS');
+    expect(fake.state.payments.get(online.rp.id).amount_refunded).toBe(200000);
+    expect((await refund(A.superAdmin, online)).status).toBe(409);
+    expect(fake.requestsTo(`${online.rp.id}/refund`)).toHaveLength(1);
+
+    await ageRefund(online.id, 5);
+    expect((await A.superAdmin.post('/api/v1/integrations/razorpay/reconcile', {})).body.data.refundsBooked).toBe(1);
+    expect((await A.tenant.models.Payment.findById(online.id).lean()).status).toBe('REFUNDED');
+    expect(await refundDoc(online.id)).toMatchObject({ status: 'COMPLETE', razorpayRefundId: expect.stringMatching(/^rfnd_/) });
+    expect((await bills('lost')).every((b) => b.status === 'UNPAID')).toBe(true);
+  });
+
+  it('frees the payment again when Razorpay turns out to have no refund', async () => {
+    const online = await onlinePay('lost2');
+    await A.tenant.models.Refund.collection.insertOne({ paymentId: new mongoose.Types.ObjectId(online.id), razorpayPaymentId: online.rp.id, amountPaise: 200000, status: 'PENDING', source: 'STAFF', reason: 'Interrupted', createdAt: new Date(Date.now() - 30 * 60_000), updatedAt: new Date(Date.now() - 30 * 60_000) });
+    expect((await refund(A.superAdmin, online)).status).toBe(409);
+    await A.superAdmin.post('/api/v1/integrations/razorpay/reconcile', {});
+    expect(await refundDoc(online.id)).toMatchObject({ status: 'FAILED' });
+    expect((await A.tenant.models.Payment.findById(online.id).lean()).status).toBe('SUCCESS');
+    expect((await refund(A.superAdmin, online)).status).toBe(200);
+  });
+});
+
 describe('a refund made in the Razorpay dashboard', () => {
-  it('is booked here too, once', async () => {
+  const entityOf = (rf) => ({ id: rf.id, payment_id: rf.payment_id, amount: rf.amount, status: rf.status });
+
+  it('is booked here too, once, after Razorpay confirms it', async () => {
     const online = await onlinePay('external');
-    const entity = { id: 'rfnd_dashboard01', payment_id: online.rp.id, amount: 200000, status: 'processed' };
+    const entity = entityOf(fake.refund(online.rp.id, 200000));
     const res = await webhook(refundEvent(entity));
     expect(res.body.data.result).toBe('REFUND_BOOKED');
     expect((await A.tenant.models.Payment.findById(online.id).lean()).status).toBe('REFUNDED');
-    expect(await refundDoc(online.id)).toMatchObject({ status: 'COMPLETE', source: 'RAZORPAY', razorpayRefundId: 'rfnd_dashboard01' });
+    expect(await refundDoc(online.id)).toMatchObject({ status: 'COMPLETE', source: 'RAZORPAY', razorpayRefundId: entity.id });
     expect((await bills('external')).every((b) => b.status === 'UNPAID')).toBe(true);
     expect((await webhook(refundEvent(entity))).body.data.result).toBe('ALREADY_REFUNDED');
     expect(await A.tenant.models.Refund.countDocuments({ paymentId: online.id })).toBe(1);
   });
 
-  it('only notes a partial refund, and ignores a refund of a payment it does not know', async () => {
+  it('does not believe a refund event that Razorpay does not know, and adds up partial refunds until the payment is fully refunded', async () => {
     const online = await onlinePay('partial');
-    const res = await webhook(refundEvent({ id: 'rfnd_partial0001', payment_id: online.rp.id, amount: 50000, status: 'processed' }));
-    expect(res.body.data.result).toBe('PARTIAL_REFUND_NOTED');
+    const first = entityOf(fake.refund(online.rp.id, 50000));
+    expect((await webhook(refundEvent(first))).body.data.result).toBe('PARTIAL_REFUND_NOTED');
     expect((await A.tenant.models.Payment.findById(online.id).lean()).status).toBe('SUCCESS');
     expect(await A.tenant.models.AuditLog.findOne({ action: 'PARTIAL_REFUND_EXTERNAL' }).lean()).toMatchObject({ metadata: { refundedPaise: 50000, paymentPaise: 200000 } });
+
+    // A forged (or wrong) event claiming a full refund: Razorpay has no such refund, so nothing changes.
+    const forged = await webhook(refundEvent({ id: 'rfnd_forged000001', payment_id: online.rp.id, amount: 200000, status: 'processed' }));
+    expect(forged.body.data.result).toBe('IGNORED_UNVERIFIED');
+    expect((await A.tenant.models.Payment.findById(online.id).lean()).status).toBe('SUCCESS');
+    expect((await bills('partial')).every((b) => b.status === 'PAID')).toBe(true);
+
+    // The rest is refunded later: together they are the whole payment.
+    const second = entityOf(fake.refund(online.rp.id, 150000));
+    expect((await webhook(refundEvent(second))).body.data.result).toBe('REFUND_BOOKED');
+    expect((await A.tenant.models.Payment.findById(online.id).lean()).status).toBe('REFUNDED');
     expect((await webhook(refundEvent({ id: 'rfnd_unknown0001', payment_id: 'pay_unknown000001', amount: 100, status: 'processed' }))).body.data.result).toBe('IGNORED_UNKNOWN_PAYMENT');
   });
 });
@@ -187,6 +235,26 @@ describe('reconciliation', () => {
     expect((await bills('missed')).every((b) => b.status === 'PAID')).toBe(true);
     expect((await A.tenant.models.AuditLog.findOne({ action: 'ONLINE_PAYMENT_RECEIVED', 'metadata.razorpayPaymentId': rp.id }).lean()).metadata.source).toBe('reconcile');
     expect((await A.superAdmin.post('/api/v1/integrations/razorpay/reconcile', {})).body.data.settled).toBe(0);
+    expect(await A.tenant.models.Payment.countDocuments({ 'razorpay.paymentId': rp.id })).toBe(1);
+  });
+
+  it('keeps money that Razorpay captured but could not be settled on a visible list, and settles it once it can', async () => {
+    const o = (await P.post('/api/v1/payments/online/orders', { studentId: s.attn.id })).body.data;
+    const rp = fake.payOrder(o.orderId);
+    const intent = await A.tenant.models.PaymentIntent.findOne({ razorpayOrderId: o.orderId }).lean();
+    await age(intent._id, 5);
+    await A.tenant.models.Student.updateOne({ _id: s.attn.id }, { $set: { deletedAt: new Date() } });
+    const run = await A.superAdmin.post('/api/v1/integrations/razorpay/reconcile', {});
+    expect(run.body.data).toMatchObject({ settled: 0, needsAttention: 1 });
+    expect(await A.tenant.models.PaymentIntent.findById(intent._id).lean()).toMatchObject({ status: 'NEEDS_ATTENTION', failure: { code: 'SETTLE_FAILED' } });
+    // Even long after, it is not aged out or expired.
+    await A.tenant.models.PaymentIntent.collection.updateOne({ _id: intent._id }, { $set: { createdAt: new Date(Date.now() - 30 * 24 * 3_600_000), expiresAt: new Date(Date.now() - 1000) } });
+    expect((await A.superAdmin.post('/api/v1/integrations/razorpay/reconcile', {})).body.data).toMatchObject({ needsAttention: 1, expired: 0 });
+    expect((await A.admin.get('/api/v1/reports/online-payments')).body.data.intents.NEEDS_ATTENTION.count).toBe(1);
+
+    await A.tenant.models.Student.updateOne({ _id: s.attn.id }, { $set: { deletedAt: null } });
+    expect((await A.superAdmin.post('/api/v1/integrations/razorpay/reconcile', {})).body.data).toMatchObject({ settled: 1, needsAttention: 0 });
+    expect(await A.tenant.models.PaymentIntent.findById(intent._id).lean()).toMatchObject({ status: 'PAID' });
     expect(await A.tenant.models.Payment.countDocuments({ 'razorpay.paymentId': rp.id })).toBe(1);
   });
 

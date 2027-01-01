@@ -46,7 +46,7 @@ beforeAll(async () => {
   const oldYear = (await A.admin.post('/api/v1/academic-years', { startYear: 2025 })).body.data;
   const tuition = (await A.admin.post('/api/v1/fees/heads', { name: 'Tuition' })).body.data;
   await A.admin.put('/api/v1/fees/structures', { academicYearId: A.year.id, classId: A.classes['Class 1'].id, items: [{ feeHeadId: tuition.id, amountPaise: 100000 }] });
-  for (const [k, first] of Object.entries({ one: 'One', two: 'Two', three: 'Three', four: 'Four', five: 'Five', six: 'Six' })) {
+  for (const [k, first] of Object.entries({ one: 'One', two: 'Two', three: 'Three', four: 'Four', five: 'Five', six: 'Six', seven: 'Seven', eight: 'Eight' })) {
     const res = await A.admin.post('/api/v1/students', studentInput(A.classes, { firstName: first, admissionDate: '2025-04-01' }));
     s[k] = res.body.data;
     await A.tenant.models.Student.updateOne({ _id: res.body.data.id }, { $set: { admissionAcademicYearId: oldYear.id } });
@@ -112,11 +112,14 @@ describe('Razorpay webhook', () => {
     expect(await A.tenant.models.WebhookEvent.countDocuments()).toBe(before);
   });
 
-  it('refuses unknown accounts and things that are not webhooks', async () => {
+  it('refuses unknown accounts exactly like a wrong signature (no way to find out which accounts exist), and things that are not webhooks', async () => {
     const rp = fake.payOrder((await order('three')).orderId);
-    expect((await hook(capturedEvent(rp, { account: 'acc_Nobody00001' }))).status).toBe(404);
+    const unknown = await hook(capturedEvent(rp, { account: 'acc_Nobody00001' }));
+    const forged = await hook(capturedEvent(rp), { secret: 'not-the-webhook-secret' });
+    expect([unknown.status, unknown.body.error.code]).toEqual([forged.status, forged.body.error.code]);
+    expect(unknown.status).toBe(400);
     expect((await hook({ hello: 'world' })).status).toBe(400);
-    expect((await hook(capturedEvent(rp, { account: 'not-an-account' }))).status).toBe(404);
+    expect((await hook(capturedEvent(rp, { account: 'not-an-account' }))).status).toBe(400);
     expect(await payments('three')).toHaveLength(0);
   });
 
@@ -174,6 +177,41 @@ describe('Razorpay webhook', () => {
     const pending = fake.payOrder(o.orderId, { status: 'failed' });
     expect((await hook(capturedEvent(pending))).body.data.result).toBe('NOT_CAPTURED');
     expect(await payments('three')).toHaveLength(0);
+  });
+
+  it('takes over an event whose worker died, but not one that is still being processed', async () => {
+    const o = await order('seven');
+    const rp = fake.payOrder(o.orderId);
+    const evt = 'evt_stale_1';
+    const body = JSON.stringify(capturedEvent(rp));
+    await A.tenant.models.WebhookEvent.collection.insertOne({ provider: 'RAZORPAY', eventId: evt, type: 'payment.captured', claimedAt: new Date(), createdAt: new Date(), updatedAt: new Date() });
+    const busy = await hook(capturedEvent(rp), { eventId: evt });
+    expect(busy.status).toBe(409);
+    expect(busy.body.error.code).toBe('EVENT_IN_PROGRESS');
+    await A.tenant.models.WebhookEvent.collection.updateOne({ eventId: evt }, { $set: { claimedAt: new Date(Date.now() - 5 * 60_000) } });
+    const retry = await hook(JSON.parse(body), { eventId: evt });
+    expect(retry.body.data).toEqual({ duplicate: false, result: 'SETTLED' });
+    expect(await payments('seven')).toHaveLength(1);
+  });
+
+  it("does not let a school that registers someone else's account id receive or block that account's events", async () => {
+    // School B registers School A's account id with its own keys and secret.
+    expect((await B.superAdmin.put('/api/v1/integrations/razorpay', { ...KEYS_B, accountId: KEYS_A.accountId })).status).toBe(200);
+    try {
+      const o = await order('four');
+      const rp = fake.payOrder(o.orderId);
+      // Razorpay signs with School A's secret: it is attributed to School A and settles there.
+      expect((await hook(capturedEvent(rp))).body.data.result).toBe('SETTLED');
+      expect(await payments('four')).toHaveLength(1);
+      // An event signed with School B's secret goes to School B only, which knows no such order.
+      const other = fake.payOrder((await order('eight')).orderId);
+      const res = await hook(capturedEvent(other), { secret: KEYS_B.webhookSecret });
+      expect(res.body.data.result).toMatch(/^IGNORED_/);
+      expect(await payments('eight')).toHaveLength(0);
+      expect(await B.tenant.models.Payment.countDocuments()).toBe(0);
+    } finally {
+      await B.superAdmin.put('/api/v1/integrations/razorpay', KEYS_B);
+    }
   });
 
   it('forgets an event it could not finish, so the retry from Razorpay is processed', async () => {

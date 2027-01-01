@@ -5,6 +5,7 @@ import { auditTenant } from '../../lib/audit.js';
 import { parseWith } from '../../lib/validate.js';
 import { safeEqual } from '../../lib/tokens.js';
 import { decryptSecrets, encryptSecrets } from '../../lib/secretBox.js';
+import { platformKey } from '../../lib/redis.js';
 import { GatewayError } from '../../integrations/razorpay/client.js';
 
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -43,20 +44,16 @@ export async function getGatewayStatus(ctx, tenant) {
   };
 }
 
+/**
+ * The account id is only a routing hint: with pasted test keys it cannot be proven to belong to the school, so it is not
+ * exclusive. A webhook is attributed to the school whose own webhook secret signed it, which nobody else can fake.
+ */
 async function saveLink(ctx, tenant, actor, data) {
-  const { PaymentGatewayLink } = ctx.platformModels;
-  const taken = await PaymentGatewayLink.exists({ provider: 'RAZORPAY', accountId: data.accountId, status: 'ACTIVE', tenantId: { $ne: tenant.id } });
-  if (taken) throw Errors.conflict('This Razorpay account is already linked to another school');
-  try {
-    return await PaymentGatewayLink.findOneAndUpdate(
-      { tenantId: tenant.id, provider: 'RAZORPAY' },
-      { $set: { ...data, mode: 'test', status: 'ACTIVE', connectedBy: actor?.userId, connectedAt: new Date() } },
-      { upsert: true, returnDocument: 'after' }
-    ).lean();
-  } catch (err) {
-    if (err?.code === 11000) throw Errors.conflict('This Razorpay account is already linked to another school');
-    throw err;
-  }
+  return ctx.platformModels.PaymentGatewayLink.findOneAndUpdate(
+    { tenantId: tenant.id, provider: 'RAZORPAY' },
+    { $set: { ...data, mode: 'test', status: 'ACTIVE', connectedBy: actor?.userId, connectedAt: new Date() } },
+    { upsert: true, returnDocument: 'after' }
+  ).lean();
 }
 
 /** Dev / test strategy: the school owner pastes their Razorpay TEST keys (live keys are refused). */
@@ -150,7 +147,7 @@ export async function finishOAuth(ctx, { code, state }) {
 // ---------- using the link ----------
 
 /** Credentials of a school's gateway for one API call; OAuth tokens are renewed shortly before they expire. */
-export async function loadGateway(ctx, tenant) {
+export async function loadGateway(ctx, tenant, attempt = 0) {
   let link = await linkOf(ctx, tenant);
   if (!link) throw new AppError(409, 'GATEWAY_NOT_CONNECTED', 'Online payments are not set up for this school');
   const secretKey = ctx.config.integrations.encryptionKey;
@@ -158,14 +155,25 @@ export async function loadGateway(ctx, tenant) {
   if (!secrets) throw new AppError(500, 'GATEWAY_SECRETS_UNREADABLE', 'The payment gateway connection must be set up again');
 
   if (link.strategy === 'OAUTH' && link.tokenExpiresAt && link.tokenExpiresAt.getTime() < Date.now() + 60_000) {
-    const { clientId, clientSecret } = ctx.config.integrations.razorpay.oauth;
-    const fresh = await ctx.razorpay.refreshToken({ clientId, clientSecret, refreshToken: secrets.refreshToken });
-    secrets = { accessToken: fresh.access_token, refreshToken: fresh.refresh_token ?? secrets.refreshToken };
-    link = await ctx.platformModels.PaymentGatewayLink.findOneAndUpdate(
-      { _id: link._id },
-      { $set: { encryptedSecrets: encryptSecrets(secretKey, secrets, tenant.id), tokenExpiresAt: fresh.expires_in ? new Date(Date.now() + fresh.expires_in * 1000) : null } },
-      { returnDocument: 'after' }
-    ).lean();
+    // One caller renews the token; the others wait for it (a rotated refresh token can only be used once).
+    const lock = platformKey(ctx.config.redis.keyPrefix, 'gateway-refresh', String(link._id));
+    if (!(await ctx.redis.set(lock, '1', 'EX', 30, 'NX'))) {
+      if (attempt >= 8) throw new AppError(503, 'GATEWAY_BUSY', 'The payment gateway connection is being renewed. Please try again in a moment.');
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return loadGateway(ctx, tenant, attempt + 1);
+    }
+    try {
+      const { clientId, clientSecret } = ctx.config.integrations.razorpay.oauth;
+      const fresh = await ctx.razorpay.refreshToken({ clientId, clientSecret, refreshToken: secrets.refreshToken });
+      secrets = { accessToken: fresh.access_token, refreshToken: fresh.refresh_token ?? secrets.refreshToken };
+      link = await ctx.platformModels.PaymentGatewayLink.findOneAndUpdate(
+        { _id: link._id },
+        { $set: { encryptedSecrets: encryptSecrets(secretKey, secrets, tenant.id), tokenExpiresAt: fresh.expires_in ? new Date(Date.now() + fresh.expires_in * 1000) : null } },
+        { returnDocument: 'after' }
+      ).lean();
+    } finally {
+      await ctx.redis.del(lock);
+    }
   }
 
   const credentials = link.strategy === 'OAUTH' ? { accessToken: secrets.accessToken } : { keyId: link.keyId, keySecret: secrets.keySecret };
@@ -180,8 +188,14 @@ export async function loadGateway(ctx, tenant) {
   };
 }
 
-export const findLinkByAccount = (ctx, accountId) =>
-  /^acc_[A-Za-z0-9]{6,40}$/.test(String(accountId ?? '')) ? ctx.platformModels.PaymentGatewayLink.findOne({ provider: 'RAZORPAY', accountId, status: 'ACTIVE' }).lean() : null;
+export const findLinksByAccount = async (ctx, accountId) =>
+  /^acc_[A-Za-z0-9]{6,40}$/.test(String(accountId ?? '')) ? ctx.platformModels.PaymentGatewayLink.find({ provider: 'RAZORPAY', accountId, status: 'ACTIVE' }).lean() : [];
+
+/** A link's webhook secret, read without calling Razorpay or renewing tokens: nothing is done for a caller who is not proven yet. */
+export function webhookSecretFor(ctx, link) {
+  if (link.strategy === 'OAUTH') return ctx.config.integrations.razorpay.webhookSecret ?? null;
+  return decryptSecrets(ctx.config.integrations.encryptionKey, link.encryptedSecrets, link.tenantId)?.webhookSecret ?? null;
+}
 
 export async function onlinePaymentsEnabled(ctx, tenant) {
   const [link, settings] = await Promise.all([linkOf(ctx, tenant), tenant.models.SchoolSettings.findOne({ singletonKey: 'settings' }, { paymentsOnline: 1 }).lean()]);

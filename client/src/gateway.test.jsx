@@ -147,8 +147,8 @@ describe('Settings → Payment Gateway', () => {
 
 describe('Parent portal → Fees & receipts', () => {
   const children = [
-    { id: id(100), name: 'Ishaan Mishra', admissionNo: 'DPS-0001', className: 'Class 1', sectionName: 'A', outstandingPaise: 300000, creditBalancePaise: 0 },
-    { id: id(101), name: 'Diya Mishra', admissionNo: 'DPS-0002', className: 'Class 3', sectionName: 'B', outstandingPaise: 0, creditBalancePaise: 5000 },
+    { id: id(100), name: 'Ishaan Mishra', admissionNo: 'DPS-0001', className: 'Class 1', sectionName: 'A', outstandingPaise: 300000, payNowPaise: 300000, creditBalancePaise: 0 },
+    { id: id(101), name: 'Diya Mishra', admissionNo: 'DPS-0002', className: 'Class 3', sectionName: 'B', outstandingPaise: 0, payNowPaise: 0, creditBalancePaise: 5000 },
   ];
   const bill = { id: id(200), kind: 'MONTHLY', billingPeriod: '2026-04', dueDate: '2026-04-10', status: 'UNPAID', balancePaise: 300000, lines: [{ headName: 'Tuition' }] };
   const portal = (online = true) => ({
@@ -202,6 +202,38 @@ describe('Parent portal → Fees & receipts', () => {
     expect(await within(card).findByText(/Payment of ₹3,000 received/)).toBeInTheDocument();
     expect(sent(calls, 'POST', '/payments/online/verify')).toEqual({ razorpay_order_id: order.orderId, razorpay_payment_id: 'pay_Xyz1234567', razorpay_signature: 'sig' });
     expect(within(card).getByRole('link', { name: 'Download receipt' })).toHaveAttribute('href', `/api/v1/portal/receipts/${id(501)}/pdf`);
+  });
+
+  it('keeps the confirmation and the receipt even though the amount due drops to zero at once', async () => {
+    const box = stubCheckout();
+    let paidNow = false;
+    renderApp('/portal/fees', 'PARENT', {
+      ...portal(),
+      'GET /portal/children': () => ok(paidNow ? [{ ...children[0], outstandingPaise: 0, payNowPaise: 0 }, children[1]] : children),
+      'POST /payments/online/orders': () => ok(order),
+      'POST /payments/online/verify': () => {
+        paidNow = true;
+        return ok({ payment: { amountPaise: 300000 }, receiptId: id(503), balanceDuePaise: 0 });
+      },
+    });
+    const user = userEvent.setup();
+    const card = await screen.findByRole('region', { name: 'Fees of Ishaan Mishra' });
+    await user.click(within(card).getByRole('button', { name: 'Pay ₹3,000 online' }));
+    await waitFor(() => expect(box.open).toHaveBeenCalled());
+    await box.options.handler({ razorpay_order_id: order.orderId, razorpay_payment_id: 'pay_Xyz1234567', razorpay_signature: 'sig' });
+    await waitFor(() => expect(within(card).queryByRole('button', { name: /Pay/ })).not.toBeInTheDocument());
+    expect(within(card).getByText(/Payment of ₹3,000 received/)).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Download receipt' })).toHaveAttribute('href', `/api/v1/portal/receipts/${id(503)}/pdf`);
+    expect(within(card).getByText('₹0')).toBeInTheDocument();
+  });
+
+  it('asks only for what is needed after the advance credit, and explains when the credit covers everything', async () => {
+    renderApp('/portal/fees', 'PARENT', { ...portal(), 'GET /portal/children': () => ok([{ ...children[0], payNowPaise: 200000, creditBalancePaise: 100000 }, { ...children[1], id: id(102), name: 'Covered Child', outstandingPaise: 50000, payNowPaise: 0 }]) });
+    const card = await screen.findByRole('region', { name: 'Fees of Ishaan Mishra' });
+    expect(within(card).getByRole('button', { name: 'Pay ₹2,000 online' })).toBeInTheDocument();
+    const covered = screen.getByRole('region', { name: 'Fees of Covered Child' });
+    expect(within(covered).getByText(/advance credit covers these fees/)).toBeInTheDocument();
+    expect(within(covered).queryByRole('button', { name: /Pay/ })).not.toBeInTheDocument();
   });
 
   it('does not claim success when the payment could not be confirmed, and tells the parent not to pay twice', async () => {
@@ -320,7 +352,7 @@ describe('staff: refunds and the online report', () => {
         ok(
           {
             items: [{ id: id(401), receiptNo: 'RCP-00007', paymentDate: '2026-05-02', student: { name: 'Ishaan Mishra', admissionNo: 'DPS-0001' }, className: 'Class 1', sectionName: 'A', method: 'RAZORPAY', status: 'SUCCESS', amountPaise: 200000, razorpayPaymentId: 'pay_Abc1234567' }],
-            intents: { CREATED: { count: 2, amountPaise: 400000 }, PAID: { count: 5, amountPaise: 0 }, FAILED: { count: 0, amountPaise: 0 }, EXPIRED: { count: 1, amountPaise: 100000 } },
+            intents: { CREATED: { count: 2, amountPaise: 400000 }, PAID: { count: 5, amountPaise: 0 }, FAILED: { count: 0, amountPaise: 0 }, EXPIRED: { count: 1, amountPaise: 100000 }, NEEDS_ATTENTION: { count: 1, amountPaise: 200000 } },
             refunds: [{ id: id(900), receiptNo: 'RCP-00006', amountPaise: 100000, status: 'REVERSAL_FAILED', source: 'RAZORPAY', reason: 'Refunded in the Razorpay dashboard', error: 'x', createdAt: '2026-05-03T10:00:00Z' }],
           },
           { page: 1, limit: 50, total: 1, summary: { byMethod: { CASH: 0, UPI: 0, CHEQUE: 0, RAZORPAY: 200000 }, refunded: { count: 1, amountPaise: 100000 } } }
@@ -331,6 +363,7 @@ describe('staff: refunds and the online report', () => {
     const totals = screen.getByLabelText('Totals');
     expect(within(totals).getByText('Received online').closest('div')).toHaveTextContent('₹2,000');
     expect(within(totals).getByText('Orders waiting').closest('div')).toHaveTextContent('2');
+    expect(within(totals).getByText('Paid but not booked').closest('div')).toHaveTextContent('1');
     const refunds = screen.getByRole('table', { name: 'Refunds' });
     expect(within(refunds).getByText('Needs attention')).toBeInTheDocument();
     expect(within(refunds).getByText('Razorpay dashboard')).toBeInTheDocument();

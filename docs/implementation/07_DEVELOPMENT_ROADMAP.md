@@ -68,6 +68,7 @@ Milestone status values: Planned · In Progress · Implemented · Tested · Comp
 - **Frontend:** Settings → Payment Gateway (SCH_SUPER), Parent Portal "Pay Online".
 - **Tests:** signature verify, duplicate webhook, verify+webhook race, wrong-tenant account_id, live key rejection, refund.
 - **Blocker for production only:** Razorpay Technology Partner registration (business).
+- **Status: Completed 2027-01-01** (M6.1–M6.6, branch `phase-6/razorpay`; see `development_progress.md` and ADR-032). The reconciliation job is a Redis-locked timer, not BullMQ (ADR-032).
 
 ## Phase 7 — Academics & portals
 - Attendance (student/staff, holidays, Sunday block, register PDF), exams/marks/publish lock/ranks/report cards/admit cards (**Pass/Fail + % with per-school configurable grading policy — Q-06**), timetable clash guard, substitution, homework, conduct, Teacher portal (IMG-19), Parent portal (IMG-20…27).

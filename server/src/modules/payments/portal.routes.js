@@ -23,7 +23,8 @@ async function listChildren(tenant, actor) {
       continue; // a child removed from the school simply disappears from the list
     }
     const { student, className, sectionName } = context;
-    const { duePaise } = await duesFor(tenant, student, '9999-12');
+    // Only what is due up to this month: the same amount an online order would ask for, before the advance credit.
+    const { duePaise, cashNeededPaise } = await duesFor(tenant, student, todayIST().slice(0, 7));
     children.push({
       id: String(student._id),
       name: [student.firstName, student.lastName].filter(Boolean).join(' '),
@@ -32,6 +33,7 @@ async function listChildren(tenant, actor) {
       className,
       sectionName,
       outstandingPaise: duePaise,
+      payNowPaise: cashNeededPaise,
       creditBalancePaise: student.creditBalancePaise ?? 0,
       currentPeriod: todayIST().slice(0, 7),
     });

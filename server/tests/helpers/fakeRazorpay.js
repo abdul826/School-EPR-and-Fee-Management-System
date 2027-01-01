@@ -1,8 +1,8 @@
 import { createServer } from 'node:http';
 
 /** A small stand-in for the Razorpay REST API, so the real HTTP client code is exercised in tests. */
-export async function startFakeRazorpay() {
-  const state = { keys: new Map(), tokens: new Set(), orders: new Map(), payments: new Map(), refunds: new Map(), refundByKey: new Map(), requests: [], seq: 0, oauthAccountId: 'acc_OauthTest01', oauthLive: false, failRefunds: false, failFetchPayment: false };
+export async function startFakeRazorpay({ port = 0 } = {}) {
+  const state = { keys: new Map(), tokens: new Set(), orders: new Map(), payments: new Map(), refunds: new Map(), refundByKey: new Map(), requests: [], seq: 0, oauthAccountId: 'acc_OauthTest01', oauthLive: false, failRefunds: false, failFetchPayment: false, refundThenError: false };
   const id = (prefix) => `${prefix}${String((state.seq += 1)).padStart(6, '0')}${Math.random().toString(36).slice(2, 6)}`;
 
   const authorized = (header = '') => {
@@ -67,13 +67,16 @@ export async function startFakeRazorpay() {
         if (key) state.refundByKey.set(key, refund);
         p.amount_refunded += body.amount;
         p.status = p.amount_refunded >= p.amount ? 'refunded' : p.status;
+        // The refund really happened at Razorpay, but the answer never reaches the caller.
+        if (state.refundThenError) return send(500, { error: { description: 'Gateway timeout' } });
         return send(200, refund);
       }
+      if (resource === 'payments' && rid && action === 'refunds') return send(200, { entity: 'collection', items: [...state.refunds.values()].filter((r) => r.payment_id === rid) });
       if (resource === 'refunds' && rid) return state.refunds.has(rid) ? send(200, state.refunds.get(rid)) : send(404, { error: { description: 'The id provided does not exist' } });
       return send(404, { error: { description: 'Not found' } });
     });
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
 
   return {
@@ -88,6 +91,15 @@ export async function startFakeRazorpay() {
       const payment = { id: id('pay_'), entity: 'payment', order_id: orderId, amount: amount ?? order.amount, currency: 'INR', status, method: 'upi', amount_refunded: 0, notes: order.notes, captured: status === 'captured' };
       state.payments.set(payment.id, payment);
       return payment;
+    },
+    /** A refund made in the Razorpay dashboard. */
+    refund(paymentId, amount) {
+      const p = state.payments.get(paymentId);
+      const refund = { id: id('rfnd_'), entity: 'refund', payment_id: paymentId, amount, status: 'processed', notes: {} };
+      state.refunds.set(refund.id, refund);
+      p.amount_refunded += amount;
+      p.status = p.amount_refunded >= p.amount ? 'refunded' : p.status;
+      return refund;
     },
     requestsTo(pathPart) {
       return state.requests.filter((r) => r.path.includes(pathPart));

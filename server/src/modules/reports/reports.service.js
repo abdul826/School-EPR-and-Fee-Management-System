@@ -149,7 +149,7 @@ export async function onlinePaymentsReport(tenant, query) {
     PaymentIntent.aggregate([{ $match: { academicYearId: year._id } }, { $group: { _id: '$status', count: { $sum: 1 }, amountPaise: { $sum: '$amountPaise' } } }]),
     Refund.find({}).sort({ createdAt: -1 }).limit(50).lean(),
   ]);
-  const intents = Object.fromEntries(['CREATED', 'PAID', 'FAILED', 'EXPIRED'].map((k) => [k, { count: 0, amountPaise: 0 }]));
+  const intents = Object.fromEntries(['CREATED', 'PAID', 'FAILED', 'EXPIRED', 'NEEDS_ATTENTION'].map((k) => [k, { count: 0, amountPaise: 0 }]));
   for (const g of groups) intents[g._id] = { count: g.count, amountPaise: g.amountPaise };
   const payments = await Payment.find({ _id: { $in: refunds.map((r) => r.paymentId) } }, { receiptNo: 1, studentId: 1 }).lean();
   const receiptOf = new Map(payments.map((p) => [String(p._id), p.receiptNo]));

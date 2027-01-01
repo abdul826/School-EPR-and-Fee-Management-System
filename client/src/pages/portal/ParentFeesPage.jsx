@@ -26,7 +26,7 @@ const METHODS = { CASH: 'Cash', UPI: 'UPI', CHEQUE: 'Cheque', CREDIT: 'Advance c
 const errorText = (err) => err?.message ?? 'Something went wrong. Please try again.';
 
 /** Pay online: the server works out the amount and creates the order; Razorpay Checkout takes the payment; we confirm it. */
-function PayOnline({ child }) {
+function PayOnline({ child, onDone }) {
   const branding = useSelector(selectBranding);
   const [createOrder] = useCreateOnlineOrderMutation();
   const [verify] = useVerifyOnlinePaymentMutation();
@@ -36,7 +36,8 @@ function PayOnline({ child }) {
 
   const finish = (receiptId, amountPaise) => {
     settled.current = true;
-    setState({ step: 'done', receiptId, amountPaise });
+    setState({ step: 'done' });
+    onDone({ receiptId, amountPaise });
   };
 
   const start = async () => {
@@ -84,27 +85,13 @@ function PayOnline({ child }) {
     }
   };
 
-  if (state.step === 'done') {
-    return (
-      <Alert tone="success" role="status">
-        <span className="flex flex-wrap items-center gap-2">
-          <CheckCircle2 className="size-4" aria-hidden="true" /> Payment of {formatINR(state.amountPaise)} received. Thank you!
-          {state.receiptId && (
-            <a className="font-medium underline" href={`/api/v1/portal/receipts/${state.receiptId}/pdf`} target="_blank" rel="noreferrer">
-              Download receipt
-            </a>
-          )}
-        </span>
-      </Alert>
-    );
-  }
   return (
     <div className="space-y-2">
       {state.error && <Alert>{state.error}</Alert>}
       {state.message && <Alert tone="info">{state.message}</Alert>}
       {state.step === 'pending' && <Alert tone="info">We could not confirm your payment yet. If money was deducted, it will show here shortly and you will get a receipt. Please do not pay again.</Alert>}
       <Button onClick={start} disabled={['starting', 'checkout', 'confirming'].includes(state.step)}>
-        <CreditCard /> {state.step === 'confirming' ? 'Confirming your payment…' : `Pay ${formatINR(child.outstandingPaise)} online`}
+        <CreditCard /> {state.step === 'confirming' ? 'Confirming your payment…' : `Pay ${formatINR(child.payNowPaise)} online`}
       </Button>
     </div>
   );
@@ -113,6 +100,8 @@ function PayOnline({ child }) {
 function ChildFees({ child, onlineEnabled }) {
   const { data: ledger, isLoading } = usePortalChildFeesQuery(child.id);
   const { data: payments = [] } = usePortalChildPaymentsQuery(child.id);
+  // Kept here, not inside the button: the amount due drops to zero the moment the payment is booked.
+  const [paid, setPaid] = useState(null);
 
   return (
     <section aria-label={`Fees of ${child.name}`} className="space-y-4 rounded-xl border bg-card p-5">
@@ -130,7 +119,27 @@ function ChildFees({ child, onlineEnabled }) {
         </div>
       </div>
 
-      {onlineEnabled && child.outstandingPaise > 0 ? <PayOnline child={child} /> : child.outstandingPaise > 0 ? <p className="text-sm text-muted-foreground">Please pay the fees at the school office.</p> : <p className="text-sm text-emerald-700">No fees are due. 🎉</p>}
+      {paid && (
+        <Alert tone="success" role="status">
+          <span className="flex flex-wrap items-center gap-2">
+            <CheckCircle2 className="size-4" aria-hidden="true" /> Payment of {formatINR(paid.amountPaise)} received. Thank you!
+            {paid.receiptId && (
+              <a className="font-medium underline" href={`/api/v1/portal/receipts/${paid.receiptId}/pdf`} target="_blank" rel="noreferrer">
+                Download receipt
+              </a>
+            )}
+          </span>
+        </Alert>
+      )}
+      {child.outstandingPaise <= 0 ? (
+        !paid && <p className="text-sm text-emerald-700">No fees are due. 🎉</p>
+      ) : onlineEnabled && child.payNowPaise > 0 ? (
+        <PayOnline key={paid ? 'after-payment' : 'first'} child={child} onDone={setPaid} />
+      ) : onlineEnabled ? (
+        <p className="text-sm text-muted-foreground">Your advance credit covers these fees. The school office will adjust it.</p>
+      ) : (
+        <p className="text-sm text-muted-foreground">Please pay the fees at the school office.</p>
+      )}
 
       <div>
         <h3 className="mb-2 font-medium">Bills</h3>

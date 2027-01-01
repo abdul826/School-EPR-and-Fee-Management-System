@@ -189,6 +189,7 @@ function OnlinePaymentsReport() {
             <Stat label="Refunded" value={`${summary.refunded?.count ?? 0} (${formatINR(summary.refunded?.amountPaise ?? 0)})`} tone="text-rose-700" />
             <Stat label="Orders waiting" value={String(data.intents.CREATED.count)} />
             <Stat label="Orders expired" value={String(data.intents.EXPIRED.count)} />
+            <Stat label="Paid but not booked" value={String(data.intents.NEEDS_ATTENTION?.count ?? 0)} tone={data.intents.NEEDS_ATTENTION?.count ? 'text-rose-700' : undefined} />
           </dl>
           <DataTable
             label="Online payments"

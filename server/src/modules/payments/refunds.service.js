@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AppError, Errors } from '../../lib/errors.js';
 import { auditTenant } from '../../lib/audit.js';
 import { parseWith } from '../../lib/validate.js';
+import { GatewayError } from '../../integrations/razorpay/client.js';
 import { loadGateway } from '../integrations/gateway.service.js';
 import { assertReversible, loadPayment, paymentView, reversePayment } from './payments.service.js';
 
@@ -53,8 +54,15 @@ export async function refundOnlinePayment(ctx, tenant, actor, id, input, meta) {
   try {
     razorpayRefund = await ctx.razorpay.refundPayment(gw.credentials, payment.razorpay.paymentId, { amountPaise: payment.amountPaise, notes: { reason, paymentId: String(payment._id), tenantId: tenant.id }, idempotencyKey: `refund-${refund._id}` });
   } catch (err) {
-    await Refund.updateOne({ _id: refund._id }, { $set: { status: 'FAILED', error: String(err.message).slice(0, 300) } });
-    throw err;
+    const rejected = err instanceof GatewayError && err.gatewayStatus >= 400 && err.gatewayStatus < 500;
+    if (rejected) {
+      await Refund.updateOne({ _id: refund._id }, { $set: { status: 'FAILED', error: String(err.message).slice(0, 300) } });
+      throw err;
+    }
+    // Timeout, network or server error: Razorpay may have refunded anyway. The refund stays PENDING (which also blocks a
+    // second attempt) and the reconciliation job asks Razorpay what happened.
+    await Refund.updateOne({ _id: refund._id }, { $set: { error: String(err.message).slice(0, 300) } });
+    throw new AppError(502, 'REFUND_UNCONFIRMED', 'Razorpay did not confirm the refund. Please do not try again: the result is checked automatically and shown in Reports \u2192 Online payments.');
   }
   await Refund.updateOne({ _id: refund._id }, { $set: { razorpayRefundId: razorpayRefund.id } });
   refund = { ...refund, razorpayRefundId: razorpayRefund.id };
@@ -76,10 +84,24 @@ export async function handleExternalRefund(ctx, tenant, entity, meta) {
   if (!payment) return 'IGNORED_UNKNOWN_PAYMENT';
   if (payment.status === 'REFUNDED') return 'ALREADY_REFUNDED';
   if (payment.status !== 'SUCCESS') return 'IGNORED_NOT_SETTLED';
-  if (entity.amount !== payment.amountPaise) {
-    await auditTenant(tenant, meta ?? {}, { action: 'PARTIAL_REFUND_EXTERNAL', entityType: 'Payment', entityId: payment._id, metadata: { refundId: entity.id, refundedPaise: entity.amount, paymentPaise: payment.amountPaise } });
+
+  // Money is never booked from the webhook body alone: ask Razorpay what was really refunded in total.
+  const gw = await loadGateway(ctx, tenant);
+  let verified;
+  try {
+    const [rf, rp] = await Promise.all([ctx.razorpay.fetchRefund(gw.credentials, entity.id), ctx.razorpay.fetchPayment(gw.credentials, entity.payment_id)]);
+    verified = rf.payment_id === entity.payment_id && rf.status === 'processed' ? { refund: rf, refundedPaise: rp.amount_refunded ?? 0 } : null;
+  } catch (err) {
+    if (err instanceof GatewayError && err.gatewayStatus >= 400 && err.gatewayStatus < 500) return 'IGNORED_UNVERIFIED';
+    throw err; // Razorpay is having trouble: let it retry the webhook
+  }
+  if (!verified) return 'IGNORED_UNVERIFIED';
+  entity = { ...entity, amount: verified.refund.amount };
+  if (verified.refundedPaise < payment.amountPaise) {
+    await auditTenant(tenant, meta ?? {}, { action: 'PARTIAL_REFUND_EXTERNAL', entityType: 'Payment', entityId: payment._id, metadata: { refundId: entity.id, refundedPaise: verified.refundedPaise, paymentPaise: payment.amountPaise } });
     return 'PARTIAL_REFUND_NOTED';
   }
+  entity = { ...entity, amount: payment.amountPaise };
   let refund = await Refund.findOne({ paymentId: payment._id, status: { $in: ['PENDING', 'COMPLETE', 'REVERSAL_FAILED'] } }).lean();
   if (!refund) {
     try {

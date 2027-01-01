@@ -78,11 +78,13 @@ describe('connecting Razorpay test keys', () => {
     expect(await A.tenant.models.AuditLog.countDocuments({ action: 'GATEWAY_CONNECTED' })).toBe(1);
   });
 
-  it('does not let two schools claim the same Razorpay account', async () => {
-    const res = await connect(B.superAdmin, { ...KEYS, keyId: 'rzp_test_SchoolB7654', keySecret: 'secret-for-tests-2' });
-    expect(res.status).toBe(409);
-    expect((await B.superAdmin.get('/api/v1/integrations/razorpay')).body.data.connected).toBe(false);
+  it('does not treat the account id as exclusive (it cannot be proven from test keys), and keeps each school on its own keys', async () => {
     await expect(loadGateway(ctx, B.tenant)).rejects.toMatchObject({ code: 'GATEWAY_NOT_CONNECTED' });
+    const res = await connect(B.superAdmin, { ...KEYS, keyId: 'rzp_test_SchoolB7654', keySecret: 'secret-for-tests-2', webhookSecret: 'webhook-secret-B' });
+    expect(res.status).toBe(200);
+    expect((await loadGateway(ctx, B.tenant)).credentials.keyId).toBe('rzp_test_SchoolB7654');
+    expect((await loadGateway(ctx, A.tenant)).credentials.keyId).toBe(KEYS.keyId);
+    expect((await B.superAdmin.delete('/api/v1/integrations/razorpay')).status).toBe(200);
   });
 
   it('turns online payments on only while connected, and disconnecting turns them off and wipes the secrets', async () => {

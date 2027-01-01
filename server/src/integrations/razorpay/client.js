@@ -58,6 +58,7 @@ export function createRazorpayClient(config, { fetchImpl } = {}) {
     capturePayment: (credentials, paymentId, amountPaise) => api(credentials, 'POST', `/v1/payments/${encodeURIComponent(paymentId)}/capture`, { amount: amountPaise, currency: 'INR' }),
     refundPayment: (credentials, paymentId, { amountPaise, notes, idempotencyKey }) =>
       api(credentials, 'POST', `/v1/payments/${encodeURIComponent(paymentId)}/refund`, { amount: amountPaise, notes }, idempotencyKey ? { 'X-Refund-Idempotency': idempotencyKey } : {}),
+    fetchPaymentRefunds: (credentials, paymentId) => api(credentials, 'GET', `/v1/payments/${encodeURIComponent(paymentId)}/refunds`),
     fetchRefund: (credentials, refundId) => api(credentials, 'GET', `/v1/refunds/${encodeURIComponent(refundId)}`),
     exchangeAuthCode: ({ clientId, clientSecret, redirectUri, code }) =>
       token({ client_id: clientId, client_secret: clientSecret, grant_type: 'authorization_code', redirect_uri: redirectUri, code, mode: 'test' }),

@@ -143,7 +143,7 @@ export const paymentIntentSchema = new mongoose.Schema(
     amountPaise: paise,
     razorpayOrderId: { type: String, required: true },
     accountId: String,
-    status: { type: String, enum: ['CREATED', 'PAID', 'FAILED', 'EXPIRED'], default: 'CREATED' },
+    status: { type: String, enum: ['CREATED', 'PAID', 'FAILED', 'EXPIRED', 'NEEDS_ATTENTION'], default: 'CREATED' },
     createdBy: { type: ObjectId, required: true },
     expiresAt: { type: Date, required: true },
     paymentId: ObjectId,
@@ -164,6 +164,8 @@ export const webhookEventSchema = new mongoose.Schema(
     eventId: { type: String, required: true },
     type: { type: String, required: true },
     payloadHash: String,
+    // Set when processing starts, so an event whose worker died can be taken over by Razorpay's retry.
+    claimedAt: { type: Date, default: Date.now },
     processedAt: Date,
     result: String,
   },

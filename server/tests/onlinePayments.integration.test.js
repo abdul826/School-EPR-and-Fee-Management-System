@@ -196,8 +196,12 @@ describe("the parent's fee screens", () => {
   it('lists only the linked children with what each owes, and the progress of an online payment', async () => {
     const list = (await P1.get('/api/v1/portal/children')).body.data;
     expect(list.map((c) => c.name).sort()).toEqual(['Auth Kumar', 'Later Kumar', 'Main Kumar', 'Partial Kumar', 'Race Kumar']);
-    expect(list.find((c) => c.name === 'Main Kumar')).toMatchObject({ outstandingPaise: 0, className: 'Class 1', sectionName: 'A' });
-    expect(list.find((c) => c.name === 'Partial Kumar').outstandingPaise).toBe(150000);
+    expect(list.find((c) => c.name === 'Main Kumar')).toMatchObject({ outstandingPaise: 0, payNowPaise: 0, className: 'Class 1', sectionName: 'A' });
+    expect(list.find((c) => c.name === 'Partial Kumar')).toMatchObject({ outstandingPaise: 150000, payNowPaise: 150000 });
+    // What the button asks for is what an order would be: advance credit already taken off.
+    await A.tenant.models.Student.updateOne({ _id: s.other.id }, { $set: { creditBalancePaise: 100000 } });
+    expect((await P2.get('/api/v1/portal/children')).body.data[0]).toMatchObject({ outstandingPaise: 300000, payNowPaise: 200000, creditBalancePaise: 100000 });
+    await A.tenant.models.Student.updateOne({ _id: s.other.id }, { $set: { creditBalancePaise: 0 } });
     expect((await P2.get('/api/v1/portal/children')).body.data.map((c) => c.name)).toEqual(['Other Kumar']);
     expect((await P1.get('/api/v1/portal/online')).body.data).toEqual({ enabled: true });
 

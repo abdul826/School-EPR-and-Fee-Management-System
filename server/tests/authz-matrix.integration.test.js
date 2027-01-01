@@ -214,6 +214,46 @@ describe('Phase 5 authorization matrix (School A host)', () => {
   }
 });
 
+/**
+ * Phase 6 (Razorpay test mode): the gateway connection and refunds are School Super Admin only, paying online and the
+ * fee screens are for parents only, and the two callbacks from Razorpay are public but prove themselves.
+ */
+const SUPER = ['SCHOOL_SUPER_ADMIN'];
+const PARENT = ['PARENT'];
+const everyone = (status) => Object.fromEntries(ALL.map((r) => [r, status]));
+const phase6 = [
+  ['GET /integrations/razorpay', (c) => c.get('/api/v1/integrations/razorpay'), only(SUPER, 200)],
+  ['PUT /integrations/razorpay (invalid body)', (c) => c.put('/api/v1/integrations/razorpay', {}), only(SUPER, 400)],
+  ['DELETE /integrations/razorpay (nothing connected)', (c) => c.delete('/api/v1/integrations/razorpay'), only(SUPER, 404)],
+  ['PUT /integrations/razorpay/online (invalid body)', (c) => c.put('/api/v1/integrations/razorpay/online', {}), only(SUPER, 400)],
+  ['GET /integrations/razorpay/connect (OAuth not configured)', (c) => c.get('/api/v1/integrations/razorpay/connect'), only(SUPER, 409)],
+  ['POST /integrations/razorpay/reconcile', (c) => c.post('/api/v1/integrations/razorpay/reconcile', {}), only(SUPER, 200)],
+  ['POST /payments/:id/refund (no reason)', (c) => c.post(`/api/v1/payments/${NO_ID}/refund`, {}), only(SUPER, 400)],
+  ['POST /payments/online/orders (invalid body)', (c) => c.post('/api/v1/payments/online/orders', {}), only(PARENT, 400)],
+  ['POST /payments/online/verify (invalid body)', (c) => c.post('/api/v1/payments/online/verify', {}), only(PARENT, 400)],
+  ['GET /payments/online/intents/:id', (c) => c.get(`/api/v1/payments/online/intents/${NO_ID}`), only(PARENT, 404)],
+  ['GET /portal/online', (c) => c.get('/api/v1/portal/online'), only(PARENT, 200)],
+  ['GET /portal/children', (c) => c.get('/api/v1/portal/children'), only(PARENT, 200)],
+  ['GET /portal/children/:id/fees', (c) => c.get(`/api/v1/portal/children/${NO_ID}/fees`), only(PARENT, 404)],
+  ['GET /portal/children/:id/payments', (c) => c.get(`/api/v1/portal/children/${NO_ID}/payments`), only(PARENT, 404)],
+  ['GET /portal/receipts/:id/pdf', (c) => c.get(`/api/v1/portal/receipts/${NO_ID}/pdf`), only(PARENT, 404)],
+  ['GET /reports/online-payments', (c) => c.get('/api/v1/reports/online-payments'), only(STAFF, 200)],
+  // Public on purpose: nothing is trusted until the signature / state proves itself.
+  ['POST /webhooks/razorpay (not a webhook)', (c) => c.post('/api/v1/webhooks/razorpay', { hello: 'world' }), everyone(400)],
+  ['POST /webhooks/razorpay (unknown account)', (c) => c.post('/api/v1/webhooks/razorpay', { account_id: 'acc_Nobody00001', event: 'payment.captured' }), everyone(400)],
+  ['GET /integrations/razorpay/callback (bad state)', (c) => c.get('/api/v1/integrations/razorpay/callback?code=abc&state=forged'), everyone(400)],
+];
+
+describe('Phase 6 authorization matrix (School A host)', () => {
+  for (const [label, call, expected] of phase6) {
+    it(label, async () => {
+      const actual = {};
+      for (const caller of ALL) actual[caller] = (await call(callers[caller])).status;
+      expect(actual).toEqual(expected);
+    });
+  }
+});
+
 describe('Phase 2 authorization matrix (School A host)', () => {
   for (const [label, call, expected] of matrix) {
     it(label, async () => {

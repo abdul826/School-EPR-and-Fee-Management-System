@@ -86,7 +86,7 @@ export const paymentGatewayLinkSchema = new mongoose.Schema(
 );
 
 paymentGatewayLinkSchema.index({ tenantId: 1, provider: 1 }, { unique: true });
-paymentGatewayLinkSchema.index({ provider: 1, accountId: 1 }, { unique: true, partialFilterExpression: { accountId: { $type: 'string' }, status: 'ACTIVE' } });
+paymentGatewayLinkSchema.index({ provider: 1, accountId: 1, status: 1 });
 
 export function buildPlatformModels(connection) {
   return {

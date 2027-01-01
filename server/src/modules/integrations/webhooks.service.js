@@ -3,7 +3,7 @@ import { AppError, Errors } from '../../lib/errors.js';
 import { safeEqual } from '../../lib/tokens.js';
 import { settleOnlinePayment } from '../payments/online.service.js';
 import { handleExternalRefund } from '../payments/refunds.service.js';
-import { findLinkByAccount, loadGateway } from './gateway.service.js';
+import { findLinksByAccount, webhookSecretFor } from './gateway.service.js';
 
 const PAYMENT_EVENTS = new Set(['payment.captured', 'payment.authorized', 'order.paid']);
 
@@ -47,14 +47,22 @@ export async function handleRazorpayWebhook(ctx, { rawBody, payload, signature, 
   if (!rawBody || !payload || typeof payload !== 'object' || typeof payload.account_id !== 'string' || typeof payload.event !== 'string') {
     throw Errors.validation([{ path: 'body', message: 'Not a Razorpay webhook' }]);
   }
-  const link = await findLinkByAccount(ctx, payload.account_id);
-  const school = link ? await ctx.directory.findById(link.tenantId) : null;
-  if (!school || school.status !== 'ACTIVE') throw Errors.notFound('Unknown account');
+  // The account id only narrows the search: the webhook belongs to the school whose own secret signed it. An unknown
+  // account and a wrong signature look the same, so nobody can find out which accounts exist.
+  const invalid = () => new AppError(400, 'SIGNATURE_INVALID', 'Webhook signature is invalid');
+  let matched = null;
+  if (signature) {
+    for (const link of await findLinksByAccount(ctx, payload.account_id)) {
+      const secret = webhookSecretFor(ctx, link);
+      if (secret && safeEqual(crypto.createHmac('sha256', secret).update(rawBody).digest('hex'), signature)) {
+        matched = link;
+        break;
+      }
+    }
+  }
+  const school = matched ? await ctx.directory.findById(matched.tenantId) : null;
+  if (!school || school.status !== 'ACTIVE') throw invalid();
   const tenant = ctx.connections.getContext(school);
-
-  const { webhookSecret } = await loadGateway(ctx, tenant);
-  const expected = crypto.createHmac('sha256', webhookSecret ?? '').update(rawBody).digest('hex');
-  if (!webhookSecret || !signature || !safeEqual(expected, signature)) throw new AppError(400, 'SIGNATURE_INVALID', 'Webhook signature is invalid');
   if (!eventId || eventId.length > 100) throw Errors.validation([{ path: 'x-razorpay-event-id', message: 'Event id header is required' }]);
 
   const { WebhookEvent } = tenant.models;
@@ -64,7 +72,9 @@ export async function handleRazorpayWebhook(ctx, { rawBody, payload, signature, 
     if (err?.code !== 11000) throw err;
     const seen = await WebhookEvent.findOne({ provider: 'RAZORPAY', eventId }).lean();
     if (seen?.processedAt) return { duplicate: true, result: seen.result };
-    throw new AppError(409, 'EVENT_IN_PROGRESS', 'This event is being processed; please retry shortly');
+    // An event whose worker died half way is taken over by the retry after a couple of minutes.
+    const takeover = await WebhookEvent.findOneAndUpdate({ provider: 'RAZORPAY', eventId, processedAt: { $exists: false }, claimedAt: { $lt: new Date(Date.now() - 2 * 60_000) } }, { $set: { claimedAt: new Date() } });
+    if (!takeover) throw new AppError(409, 'EVENT_IN_PROGRESS', 'This event is being processed; please retry shortly');
   }
 
   try {
