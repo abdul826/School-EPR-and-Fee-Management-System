@@ -31,6 +31,9 @@ const StaffPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'Sta
 const TransportPage = named(() => import('@/pages/console/TransportPage'), 'TransportPage');
 const FeeSetupPage = named(() => import('@/pages/console/fees/FeeSetupPage'), 'FeeSetupPage');
 const FeeGenerationPage = named(() => import('@/pages/console/fees/FeeGenerationPage'), 'FeeGenerationPage');
+const AttendancePage = named(() => import('@/pages/console/academics/AttendancePage'), 'AttendancePage');
+const ExamsPage = named(() => import('@/pages/console/academics/ExamsPage'), 'ExamsPage');
+const TimetablePage = named(() => import('@/pages/console/academics/TimetablePage'), 'TimetablePage');
 const CollectFeePage = named(() => import('@/pages/console/fees/CollectFeePage'), 'CollectFeePage');
 const ReportsPage = named(() => import('@/pages/console/reports/ReportsPage'), 'ReportsPage');
 const ConcessionsPage = named(() => import('@/pages/console/reports/ConcessionsPage'), 'ConcessionsPage');
@@ -52,6 +55,9 @@ const consolePages = {
   'fee-setup': FeeSetupPage,
   'fee-generation': FeeGenerationPage,
   'collect-fee': CollectFeePage,
+  attendance: AttendancePage,
+  exams: ExamsPage,
+  timetable: TimetablePage,
   reports: ReportsPage,
   concessions: ConcessionsPage,
 };

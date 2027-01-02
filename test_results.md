@@ -456,3 +456,11 @@ Note: one full server run timed out two suites because the laptop slept (test cl
 | Suite | Tests | Result |
 |---|---|---|
 | `server/tests/homeworkPortal.integration.test.js` — homework: class teacher any subject, subject teacher only own subject and section, office, validation (title, due before given), other school 404, listing scoped to own sections, removal by author / class teacher / office and it disappears; conduct: week is Monday–Saturday, scores 0–10 whole numbers, future week 400, other section 404, correction never duplicates, subject teachers cannot rate; portal: linked children only (parent, student = self; sibling is not "self"), staff / teacher 403, another family's child 404 on every endpoint incl. report-card PDF, attendance month + session totals, bad month 400, homework with overdue flag, conduct with average, results hidden until published then Pass / Fail, %, ranks, report-card PDF, exam date sheet shows only upcoming papers, section timetable, anonymous 401, parent fee screens unchanged (student 403) | 10 | ✅ |
+
+## 2027-01-02 — Milestone M7.6 (Client: Attendance, Exams & Results, Timetable, Settings → Results)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/attendanceUi.test.jsx` — roll call (Mark all present, one absent, one save request); Sunday / holiday message and read-only when the teacher window is closed; register with Sunday cell, % and PDF link; staff attendance with leave, add / remove holiday with class choice; holiday refused when attendance exists; Settings → Results saves pass rule and bands (Super Admin only, hidden from School Admin) | 7 | ✅ |
+| `client/src/examsUi.test.jsx` — create exam (subjects, max / pass, date sheet); marks entry saves only changed rows, with Absent and decimals; results with Pass / missing marks and the publish refusal naming the student; published exam locks marks, unpublish needs a reason; print: fees-due badges, untick excludes, admit / report card links carry the exclude list, report cards disabled until published; timetable: set period, clash message then success, teacher's week, cover plan with free teachers, assign and remove cover | 9 | ✅ |
+| Client full run, lint, production build | 153 tests | ✅ |
