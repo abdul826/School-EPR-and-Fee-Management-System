@@ -1,7 +1,7 @@
 # SETUP_GUIDE — Project apne laptop par clone karke chalane ka step-by-step guide
 
 > Ye guide **beginner ke liye** hai. Har phase ke baad is file ko update kiya jaata hai (neeche "Kya-kya chalta hai" aur "Version history" dekho).
-> Last updated: **Phase 5 complete (2027-01-01)** · Code version: branch `phase-5/collection` (main ke saath merge hone tak).
+> Last updated: **Phase 7 complete + sample data (2027-01-02)** · Code version: branch `main`.
 
 Ek baat pehle samajh lo: GitHub par sirf **code** jaata hai. Demo school, students, bills jaisa **data** us laptop ke Docker mein rehta hai jis par banaya gaya. Naye laptop par database **khaali** hoga (Part D mein nayi school banti hai).
 
@@ -157,6 +157,23 @@ Address mein **school ka slug + `.localhost`** zaroori hai (sirf `localhost:5173
 
 ---
 
+## Sample data ke saath poora app try karo (recommended)
+
+Naye laptop par database khaali hota hai. Test ke liye ek poora nakli school data diya hai:
+
+1. **Sample school banao** (Part E ke Terminal 1 ke alawa ek teesre terminal mein, project folder ke andar):
+   ```powershell
+   npm run tenant:create -w server -- --slug sunrise --name "Sunrise Public School" --admin-name "Rajesh Agarwal" --admin-email owner@sunrise.test
+   ```
+   Temporary password do (10+ characters, letter + digit). Browser mein `http://sunrise.localhost:5173/login` → owner login → naya password.
+2. [sample-data/Sunrise-School-Sample-Data.xlsx](sample-data/Sunrise-School-Sample-Data.xlsx) kholo — pehli sheet **"0 Shuru Karein"** ka order follow karo (session → classes → subjects → staff → transport → fees → settings → students import → logins → holidays → timetable → fee generation → collection → exams).
+3. Students ke liye **Students → Import** mein [sample-data/students-import.csv](sample-data/students-import.csv) seedha upload karo (**Check file** → **Import**, 156 students). Excel ko khud CSV mein save karke mat bhejna.
+4. Sheet **"15 Test Checklist"** ke tests ek-ek karke karo.
+
+Har module kaise kaam karta hai (non-technical, Hinglish): **[FUNCTIONAL_GUIDE.md](FUNCTIONAL_GUIDE.md)**.
+
+---
+
 ## Optional: Razorpay online payment (TEST mode) — Phase 6
 
 Sirf test mode hai, asli paisa nahi katta. Ye sab **optional** hai; iske bina Cash / UPI / Cheque wala poora app chalta hai.
@@ -225,3 +242,4 @@ Purane clone par `git pull` ke baad `npm install` aur `npm run tenant:sync-index
 | 2027-01-01 | 6 — Razorpay | Razorpay test-mode setup steps add hue (Optional section); parent ke liye Fees & receipts + Pay online; `INTEGRATION_ENCRYPTION_KEY` (recommended) |
 | 2027-01-01 | 6 complete | Razorpay step list re-checked; account id ab exclusive nahi hai; `tenant:sync-indexes` phir chalana (payment_intents, refunds, webhook_events) |
 | 2027-01-02 | 7 complete | Academics: naya "Phase 7 setup" section; purane clone par `git pull` ke baad `npm install` aur `npm run tenant:sync-indexes -w server` phir chalao (attendance, exams, timetable ke indexes) |
+| 2027-01-02 | Sample data | "Sample data ke saath poora app try karo" section; `sample-data/` (Excel + students CSV) aur `FUNCTIONAL_GUIDE.md` add hue |
