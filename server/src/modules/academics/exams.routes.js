@@ -48,6 +48,16 @@ export function examRoutes(ctx) {
   router.get('/:id/results', requireRole(...TEACHING), async (req, res) => {
     res.json({ success: true, data: await exams.getResults(req.tenant, req.auth, req.params.id, req.query) });
   });
+  const sendPdf = (res, name, pdf) => res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name}"`, 'Cache-Control': 'private, no-store' }).send(pdf);
+  router.get('/:id/print-list', requireRole(...STAFF_ROLES), async (req, res) => {
+    res.json({ success: true, data: await exams.printList(req.tenant, req.params.id, req.query) });
+  });
+  router.get('/:id/report-cards/pdf', requireRole(...STAFF_ROLES), async (req, res) => {
+    sendPdf(res, 'report-cards.pdf', await exams.reportCards(req.tenant, req.params.id, req.query));
+  });
+  router.get('/:id/admit-cards/pdf', requireRole(...STAFF_ROLES), async (req, res) => {
+    sendPdf(res, 'admit-cards.pdf', await exams.admitCards(req.tenant, req.params.id, req.query));
+  });
   router.post('/:id/publish', requireRole(...STAFF_ROLES), async (req, res) => {
     res.json({ success: true, data: await exams.publishExam(req.tenant, req.auth, req.params.id, requestMeta(req)) });
   });

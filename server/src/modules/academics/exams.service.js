@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import { AppError, Errors } from '../../lib/errors.js';
 import { auditTenant } from '../../lib/audit.js';
@@ -6,6 +7,7 @@ import { OBJECT_ID_PATTERN, parseWith } from '../../lib/validate.js';
 import { withTransaction } from '../../lib/transaction.js';
 import { resolveYear } from '../fees/generation.service.js';
 import { canTeach, loadSection, sectionRoster, teachingScope } from './scope.js';
+import { admitCardsPdf, reportCardsPdf } from './examPdf.js';
 
 // ---------- grading policy (Q-06) ----------
 
@@ -348,3 +350,77 @@ export async function unpublishExam(tenant, actor, id, input, meta) {
   return examView(saved, await classNames(tenant));
 }
 
+// ---------- report cards & admit cards (FR-034/035) ----------
+
+const printQuery = z.object({
+  sectionId: objectId.optional(),
+  dueUpTo: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Choose a month (YYYY-MM)').optional(),
+  exclude: z.string().max(10_000).optional(),
+});
+
+async function schoolOf(tenant) {
+  const s = await tenant.models.SchoolSettings.findOne({ singletonKey: 'settings' }, { branding: 1 }).lean();
+  return { name: s?.branding?.name ?? '', address: s?.branding?.address ?? null, phone: s?.branding?.phone ?? null };
+}
+
+/** Fees still due per student up to a month, so the office can leave defaulters out of the print (FR-034/035). */
+async function duesByStudent(tenant, studentIds, upTo) {
+  if (!upTo) return new Map();
+  const rows = await tenant.models.FeeInvoice.aggregate([
+    { $match: { studentId: { $in: studentIds }, isLive: true, status: { $in: ['UNPAID', 'PARTIAL'] }, billingPeriod: { $lte: upTo } } },
+    { $group: { _id: '$studentId', due: { $sum: '$balancePaise' } } },
+  ]);
+  return new Map(rows.map((r) => [String(r._id), r.due]));
+}
+
+/** Who will be printed: every student of the class (or one section) with their fees due, for ticking off defaulters. */
+export async function printList(tenant, examId, query = {}) {
+  const f = parseWith(printQuery, query);
+  const exam = await loadExam(tenant, examId);
+  const year = await resolveYear(tenant, exam.academicYearId);
+  const sections = await tenant.models.Section.find({ classId: exam.classId, ...(f.sectionId ? { _id: f.sectionId } : {}) }).lean();
+  if (f.sectionId && !sections.length) throw Errors.validation([{ path: 'sectionId', message: 'Choose a section of this class' }]);
+  const rosters = (await Promise.all(sections.map((s) => sectionRoster(tenant, year, s._id)))).flat();
+  const dues = await duesByStudent(tenant, rosters.map((r) => new mongoose.Types.ObjectId(r.studentId)), f.dueUpTo);
+  const nameOf = new Map(sections.map((s) => [String(s._id), s.name]));
+  return rosters.map((r) => ({ ...r, sectionName: nameOf.get(r.sectionId), duePaise: dues.get(r.studentId) ?? 0 }));
+}
+
+const excluded = (f) => new Set((f.exclude ?? '').split(',').map((x) => x.trim()).filter(Boolean));
+
+export async function reportCards(tenant, examId, query = {}) {
+  const f = parseWith(printQuery, query);
+  const exam = await loadExam(tenant, examId);
+  if (exam.status !== 'PUBLISHED') throw new AppError(409, 'RESULTS_NOT_PUBLISHED', 'Publish the results before printing report cards');
+  const year = await resolveYear(tenant, exam.academicYearId);
+  const skip = excluded(f);
+  const view = examView(exam, await classNames(tenant));
+  const rows = (await computeResults(tenant, exam, await getGrading(tenant))).filter((r) => (!f.sectionId || r.sectionId === f.sectionId) && !skip.has(r.enrollmentId));
+  rows.sort((a, b) => a.sectionName.localeCompare(b.sectionName) || (a.rollNo ?? 1e9) - (b.rollNo ?? 1e9) || a.name.localeCompare(b.name));
+  return reportCardsPdf({ school: await schoolOf(tenant), session: year.name, cards: rows.map((row) => ({ exam: view, row })) });
+}
+
+export async function admitCards(tenant, examId, query = {}) {
+  const f = parseWith(printQuery, query);
+  const exam = await loadExam(tenant, examId);
+  const year = await resolveYear(tenant, exam.academicYearId);
+  const skip = excluded(f);
+  const students = (await printList(tenant, examId, { sectionId: f.sectionId })).filter((s) => !skip.has(s.enrollmentId));
+  return admitCardsPdf({ school: await schoolOf(tenant), session: year.name, exam: examView(exam, await classNames(tenant)), students });
+}
+
+/** All published report cards of one student in a session, one after another (parent / student portal). */
+export async function studentReportCards(tenant, studentId) {
+  const year = await resolveYear(tenant);
+  const enrollment = await tenant.models.StudentEnrollment.findOne({ studentId, academicYearId: year._id }).lean();
+  if (!enrollment) return reportCardsPdf({ school: await schoolOf(tenant), session: year.name, cards: [] });
+  const exams = await tenant.models.Exam.find({ academicYearId: year._id, classId: enrollment.classId, status: 'PUBLISHED' }).sort({ publishedAt: 1 }).lean();
+  const grading = await getGrading(tenant);
+  const names = await classNames(tenant);
+  const cards = [];
+  for (const exam of exams) {
+    const row = (await computeResults(tenant, exam, grading)).find((r) => r.enrollmentId === String(enrollment._id));
+    if (row && row.result !== 'INCOMPLETE') cards.push({ exam: examView(exam, names), row });
+  }
+  return reportCardsPdf({ school: await schoolOf(tenant), session: year.name, cards });
+}

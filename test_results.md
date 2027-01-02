@@ -438,3 +438,9 @@ Note: one full server run timed out two suites because the laptop slept (test cl
 | Suite | Tests | Result |
 |---|---|---|
 | `server/tests/exams.integration.test.js` — grading defaults, Super Admin only, validation (percent, duplicate bands), bands sorted; exam setup office only, validation (no subjects, pass > max, duplicate subject, end before start), duplicate name 409, School B 404; teachers see only exams of classes they teach; marks: class teacher all subjects of own section, timetable subject teacher only that subject and section, subject outside exam 400; marks over max / two decimals / negative / absent with marks / other section refused; results: totals, %, grade bands, tie → rank 1 and 1 then 3, absent counts as failed, incomplete unranked, subject failure fails above overall %, switchable; teachers see own sections' results; publish needs complete marks (details name the student and subject), locks marks for teacher and office, exam edit / delete 409, unpublish needs a reason and the office; publish and save at the same moment never change marks after publishing; removing a subject with marks or lowering the maximum below entered marks refused | 10 | ✅ |
+
+## 2027-01-02 — Milestone M7.3 (Report cards and admit cards)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/exams.integration.test.js` (added) — print list shows fees due per student up to a month (paid student 0, unpaid > 0), section filter, teacher 403; admit cards PDF: 4 students = 2 A4 pages, excluding two = 1 page, teacher 403; report cards: draft results 409 `RESULTS_NOT_PUBLISHED`, published = one page per student, section + exclude filters, other school 404 | 3 | ✅ |

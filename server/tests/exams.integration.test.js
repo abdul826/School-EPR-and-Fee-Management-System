@@ -188,3 +188,42 @@ describe('publishing', () => {
     expect((await A.admin.delete(`/api/v1/exams/${exam.id}`)).status).toBe(409);
   });
 });
+
+describe('admit cards and report cards', () => {
+  const pages = (pdf) => (pdf.body.toString('latin1').match(/\/Type \/Page[^s]/g) ?? []).length;
+
+  it('list who will be printed with the fees each still owes, so defaulters can be left out', async () => {
+    const head = (await A.admin.post('/api/v1/fees/heads', { name: 'Tuition' })).body.data;
+    await A.admin.put('/api/v1/fees/structures', { academicYearId: A.year.id, classId: A.classes['Class 1'].id, items: [{ feeHeadId: head.id, amountPaise: 100000 }] });
+    expect((await A.admin.post('/api/v1/fees/generate', { periodFrom: '2026-04', periodTo: '2026-04', classIds: [A.classes['Class 1'].id], dryRun: false })).status).toBe(201);
+    await A.admin.post('/api/v1/payments/collect', { studentId: st.asha.id, method: 'CASH', amountPaise: 100000, upTo: '2026-04', paymentDate: '2026-04-05' }, { 'Idempotency-Key': 'exam-print-pay-1' });
+    const list = (await A.admin.get(`/api/v1/exams/${exam.id}/print-list?dueUpTo=2026-04`)).body.data;
+    expect(list).toHaveLength(4);
+    const due = Object.fromEntries(list.map((x) => [x.name, x.duePaise]));
+    expect(due['Asha Kumar']).toBe(0);
+    expect(due['Bilal Kumar']).toBeGreaterThan(0);
+    expect((await A.admin.get(`/api/v1/exams/${exam.id}/print-list?sectionId=${A.classes['Class 1'].B}`)).body.data.map((x) => x.name)).toEqual(['Dev Kumar']);
+    expect((await A.teacher.get(`/api/v1/exams/${exam.id}/print-list`)).status).toBe(403);
+  });
+
+  it('print two admit cards per A4 page, before the results, leaving out chosen students', async () => {
+    const all = await A.admin.getBinary(`/api/v1/exams/${exam.id}/admit-cards/pdf`);
+    expect(all.status).toBe(200);
+    expect(all.headers['content-type']).toMatch(/pdf/);
+    expect(pages(all)).toBe(2);
+    const bilal = await enrollmentOf('bilal');
+    const dev = await enrollmentOf('dev');
+    expect(pages(await A.admin.getBinary(`/api/v1/exams/${exam.id}/admit-cards/pdf?exclude=${bilal},${dev}`))).toBe(1);
+    expect((await A.teacher.getBinary(`/api/v1/exams/${exam.id}/admit-cards/pdf`)).status).toBe(403);
+  });
+
+  it('print report cards only for published results, one page per student', async () => {
+    const draft = await A.admin.get(`/api/v1/exams/${exam.id}/report-cards/pdf`);
+    expect(draft.status).toBe(409);
+    expect(draft.body.error.code).toBe('RESULTS_NOT_PUBLISHED');
+    expect((await A.admin.post(`/api/v1/exams/${exam.id}/publish`)).status).toBe(200);
+    expect(pages(await A.admin.getBinary(`/api/v1/exams/${exam.id}/report-cards/pdf`))).toBe(4);
+    expect(pages(await A.admin.getBinary(`/api/v1/exams/${exam.id}/report-cards/pdf?sectionId=${A.classes['Class 1'].A}&exclude=${await enrollmentOf('chitra')}`))).toBe(2);
+    expect((await B.admin.getBinary(`/api/v1/exams/${exam.id}/report-cards/pdf`)).status).toBe(404);
+  });
+});
