@@ -23,6 +23,7 @@ import { promotionRoutes } from './modules/students/promotion.routes.js';
 import { feeRoutes } from './modules/fees/fees.routes.js';
 import { reportRoutes } from './modules/reports/reports.routes.js';
 import { paymentRoutes, publicReceiptRoutes, receiptRoutes } from './modules/payments/payments.routes.js';
+import { attendanceRoutes, holidayRoutes } from './modules/academics/attendance.routes.js';
 import { onlinePaymentRoutes, portalRoutes } from './modules/payments/portal.routes.js';
 import { integrationRoutes, razorpayOAuthCallbackRoutes, webhookRoutes } from './modules/integrations/integrations.routes.js';
 
@@ -117,6 +118,8 @@ export function createApp(ctx) {
   tenantScoped.use('/certificates', certificateRoutes(ctx));
   tenantScoped.use('/recycle-bin', recycleBinRoutes(ctx));
   tenantScoped.use('/fees', feeRoutes(ctx));
+  tenantScoped.use('/holidays', holidayRoutes(ctx));
+  tenantScoped.use('/attendance', attendanceRoutes(ctx));
   tenantScoped.use('/integrations', integrationRoutes(ctx));
   tenantScoped.use('/payments/online', onlinePaymentRoutes(ctx));
   tenantScoped.use('/portal', portalRoutes(ctx));

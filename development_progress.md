@@ -98,7 +98,21 @@ Milestones (planned 2027-01-01): M6.1 gateway link, encrypted secrets, OAuth + t
 | M6.5 Client: Settings → Payment Gateway (Super Admin only: test keys / Razorpay login, secrets never shown, disconnect with confirmation, online payments switch, webhook details, check-pending button), Parent portal **Fees & receipts** (children, dues, bills, payments, receipt PDF) with **Pay online** through Razorpay Checkout (server-made order, verify, honest pending / dismissed states), Refund button for online payments (Super Admin only, no Void), Reports → Online payments (payments, refunds needing attention, open orders) | Completed | 15 new client tests (135 total) |
 | M6.6 Phase 6 verification: authz matrix for 19 Phase 6 routes × 9 callers, 15 mutation checks (all caught), independent code review (7 findings, all fixed, ADR-032), browser check on demo-school (connect, parent Fees & receipts, order at the gateway, signed webhook settles, receipt RCP-00002) | Completed | 451 server + 137 client tests |
 
-## Phase 7–9 — Planned
+## Phase 7 — Academics & portals — **In Progress** (branch `phase-7/academics`, Phase 6 merged as PR #5)
+Milestones (planned 2027-01-02): M7.1 holidays + student / staff attendance + register · M7.2 grading policy, exams, marks, publish lock, results and ranks · M7.3 report cards + admit cards · M7.4 timetable (clash guard) + substitutions · M7.5 homework, conduct, parent / student read APIs · M7.6 client staff console · M7.7 client Teacher and Parent portals · M7.8 verification.
+
+| Milestone | Status | Notes |
+|---|---|---|
+| M7.1 Holidays (whole school or some classes, cannot hide attendance already taken), student attendance (class teacher's own section or office; roll call with Mark all present; Sundays / holidays / future dates blocked; teachers correct only the last 7 days), monthly register (P / A / S / H, totals, %) + PDF, staff attendance (office; present / absent / leave) | Completed | 9 new server tests |
+| M7.2 Grading, exams, marks, publish lock, results | Planned | |
+| M7.3 Report cards and admit cards | Planned | |
+| M7.4 Timetable and substitutions | Planned | |
+| M7.5 Homework, conduct, portal APIs | Planned | |
+| M7.6 Client staff console | Planned | |
+| M7.7 Client Teacher and Parent portals | Planned | |
+| M7.8 Phase 7 verification | Planned | |
+
+## Phase 8–9 — Planned
 See roadmap. Phase 10 (AWS deployment) — Deferred.
 
 ## Business decisions — **Recorded 2026-12-31**

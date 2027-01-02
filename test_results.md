@@ -425,3 +425,10 @@ Note: one full server run timed out two suites because the laptop slept (test cl
 | Config: production needs `INTEGRATION_ENCRYPTION_KEY`, Razorpay stays in test mode unless `RAZORPAY_ALLOW_LIVE` is set | ✅ |
 | Browser check on demo-school (local stand-in for the Razorpay API; Razorpay's hosted Checkout cannot accept a fake order): Settings → Payment Gateway connects, parent login shows Fees & receipts, Pay online creates a ₹1,750 order at the gateway (same amount as the button), a signed `payment.captured` webhook settles it, all bills Paid and receipt RCP-00002 appears as Online | ✅ |
 | **Totals** | **451 server + 137 client**, lint clean, production build passed |
+
+## 2027-01-02 — Milestone M7.1 (Holidays and attendance) — branch `phase-7/academics`
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/attendance.integration.test.js` (clock pinned to 15 Jul 2026) — holidays: office only, validation (name, order, session), whole school vs class-specific, listed for teachers, audited; roll call by the class teacher with Mark all present + absentee, correction never duplicates; teacher limited to own section (404), office all sections, School B 404; Sunday / holiday (whole school, class-specific) refused 409, future date 400; teacher edit window 7 days (403), office any day; student of another section 400, empty roll call 400; holiday over taken attendance 409, other class allowed; monthly register P / S / H / blank, totals, working days, PDF, teacher scope, month outside session 400; staff attendance office only, leave, Sunday 409, unknown staff 400 | 9 | ✅ |
+| Regression: promotion / Undo Services (new enrollment-linked records are recognised automatically) | 10 | ✅ |
