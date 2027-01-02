@@ -85,6 +85,7 @@ export const examSchema = new mongoose.Schema(
     publishedBy: ObjectId,
     createdBy: ObjectId,
     version: { type: Number, default: 0 },
+    marksRevision: { type: Number, default: 0 },
   },
   { timestamps: true, collection: 'exams' }
 );

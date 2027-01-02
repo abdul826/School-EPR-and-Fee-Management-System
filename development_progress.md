@@ -104,7 +104,7 @@ Milestones (planned 2027-01-02): M7.1 holidays + student / staff attendance + re
 | Milestone | Status | Notes |
 |---|---|---|
 | M7.1 Holidays (whole school or some classes, cannot hide attendance already taken), student attendance (class teacher's own section or office; roll call with Mark all present; Sundays / holidays / future dates blocked; teachers correct only the last 7 days), monthly register (P / A / S / H, totals, %) + PDF, staff attendance (office; present / absent / leave) | Completed | 9 new server tests |
-| M7.2 Grading, exams, marks, publish lock, results | Planned | |
+| M7.2 Grading policy (Q-06: overall pass %, every subject passed on / off, optional grade bands; Super Admin), exams per class (type, subjects with max / pass marks and date sheet, instructions), marks grid (class teacher all subjects, subject teacher via timetable; max / one decimal / absent), results (total, %, Pass / Fail / Incomplete, grade, competition ranks 1-2-2-4 in section and class), publish only when complete, locks marks and exam for everyone, unpublish with reason; marks and publishing serialised in a transaction | Completed | 10 new server tests |
 | M7.3 Report cards and admit cards | Planned | |
 | M7.4 Timetable and substitutions | Planned | |
 | M7.5 Homework, conduct, portal APIs | Planned | |

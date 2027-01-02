@@ -24,6 +24,7 @@ import { feeRoutes } from './modules/fees/fees.routes.js';
 import { reportRoutes } from './modules/reports/reports.routes.js';
 import { paymentRoutes, publicReceiptRoutes, receiptRoutes } from './modules/payments/payments.routes.js';
 import { attendanceRoutes, holidayRoutes } from './modules/academics/attendance.routes.js';
+import { examRoutes, gradingRoutes } from './modules/academics/exams.routes.js';
 import { onlinePaymentRoutes, portalRoutes } from './modules/payments/portal.routes.js';
 import { integrationRoutes, razorpayOAuthCallbackRoutes, webhookRoutes } from './modules/integrations/integrations.routes.js';
 
@@ -120,6 +121,7 @@ export function createApp(ctx) {
   tenantScoped.use('/fees', feeRoutes(ctx));
   tenantScoped.use('/holidays', holidayRoutes(ctx));
   tenantScoped.use('/attendance', attendanceRoutes(ctx));
+  tenantScoped.use('/exams', examRoutes(ctx));
   tenantScoped.use('/integrations', integrationRoutes(ctx));
   tenantScoped.use('/payments/online', onlinePaymentRoutes(ctx));
   tenantScoped.use('/portal', portalRoutes(ctx));
@@ -127,6 +129,7 @@ export function createApp(ctx) {
   tenantScoped.use('/reports', reportRoutes(ctx));
   tenantScoped.use('/receipts', receiptRoutes(ctx));
   tenantScoped.use(academicRoutes(ctx));
+  tenantScoped.use('/settings/grading', gradingRoutes(ctx));
   tenantScoped.use('/settings', settingsRoutes(ctx));
   api.use(tenantScoped);
 
