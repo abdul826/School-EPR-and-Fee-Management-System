@@ -7,6 +7,7 @@ Multi-school School ERP: **one shared application, one MongoDB database per scho
 - Decisions: [`architecture_decisions.md`](architecture_decisions.md) Â· Progress: [`development_progress.md`](development_progress.md) Â· Tests: [`test_results.md`](test_results.md)
 
 > **New to this project?** Follow the step-by-step [SETUP_GUIDE.md](SETUP_GUIDE.md) (clone, install, run). It is updated after every phase.
+> **How to use the app** (every module, Hinglish, non-technical): [FUNCTIONAL_GUIDE.md](FUNCTIONAL_GUIDE.md). **Test data:** [sample-data/](sample-data/) (Excel workbook + students import CSV).
 
 ## Local development
 
