@@ -444,3 +444,9 @@ Note: one full server run timed out two suites because the laptop slept (test cl
 | Suite | Tests | Result |
 |---|---|---|
 | `server/tests/exams.integration.test.js` (added) — print list shows fees due per student up to a month (paid student 0, unpaid > 0), section filter, teacher 403; admit cards PDF: 4 students = 2 A4 pages, excluding two = 1 page, teacher 403; report cards: draft results 409 `RESULTS_NOT_PUBLISHED`, published = one page per student, section + exclude filters, other school 404 | 3 | ✅ |
+
+## 2027-01-02 — Milestone M7.4 (Timetable and substitutions)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/timetable.integration.test.js` — slot editing office only, validation (day, period, non-teaching staff), replace not duplicate, audited; teacher clash 409 `TEACHER_CLASH` naming the class, same teacher other period / day allowed, no-teacher periods allowed; three simultaneous saves for one teacher and period leave exactly one; teacher reads own section / own timetable only, cover duties shown, other school 404; clearing a period; cover plan: free teachers per period with counts, absent and busy teachers left out, Sunday 400, teacher 403; assigning cover takes absent teacher, class and subject from the timetable; refusals: busy, absent teacher, already covered, no timetabled teacher, non-teacher, past date; covering teacher counts as busy; remove cover; cover is removed with its period | 10 | ✅ |
