@@ -96,7 +96,8 @@ export async function getConduct(tenant, auth, query) {
   assertClassTeacher(auth, section);
   const year = await resolveYear(tenant);
   const weekStart = mondayOf(f.week ?? todayIST());
-  const [roster, ratings] = await Promise.all([sectionRoster(tenant, year, section._id), tenant.models.ConductRating.find({ sectionId: section._id, weekStart }).lean()]);
+  const roster = await sectionRoster(tenant, year, section._id);
+  const ratings = await tenant.models.ConductRating.find({ enrollmentId: { $in: roster.map((r) => r.enrollmentId) }, weekStart }).lean();
   const byEnrollment = new Map(ratings.map((r) => [String(r.enrollmentId), r]));
   return { weekStart, weekEnd: addDays(weekStart, 5), students: roster.map((r) => ({ ...r, rating: byEnrollment.has(r.enrollmentId) ? conductView(byEnrollment.get(r.enrollmentId)) : null })) };
 }
@@ -124,7 +125,7 @@ export async function saveConduct(tenant, auth, input, meta) {
       return {
         updateOne: {
           filter: { enrollmentId: r.enrollmentId, weekStart },
-          update: { $set: { studies: e.studies, dress: e.dress, discipline: e.discipline, hygiene: e.hygiene, remarks: e.remarks || null, ratedBy: auth.userId }, $setOnInsert: { academicYearId: year._id, studentId: r.studentId, sectionId: r.sectionId } },
+          update: { $set: { studies: e.studies, dress: e.dress, discipline: e.discipline, hygiene: e.hygiene, remarks: e.remarks || null, ratedBy: auth.userId, sectionId: r.sectionId }, $setOnInsert: { academicYearId: year._id, studentId: r.studentId } },
           upsert: true,
         },
       };

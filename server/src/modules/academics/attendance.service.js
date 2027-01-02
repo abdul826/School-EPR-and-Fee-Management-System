@@ -88,7 +88,9 @@ export async function getRoster(tenant, auth, query) {
   assertClassTeacher(auth, section);
   const year = await resolveYear(tenant);
   assertInYear(year, date);
-  const [roster, marks, closed] = await Promise.all([sectionRoster(tenant, year, section._id), tenant.models.StudentAttendance.find({ sectionId: section._id, date }).lean(), closedReason(tenant, date, section.classId)]);
+  const [roster, closed] = await Promise.all([sectionRoster(tenant, year, section._id), closedReason(tenant, date, section.classId)]);
+  // Marks belong to the ENROLLMENT: they are read by the section's current roster, so a student who changed section keeps their history.
+  const marks = await tenant.models.StudentAttendance.find({ enrollmentId: { $in: roster.map((r) => r.enrollmentId) }, date }).lean();
   const statusOf = new Map(marks.map((m) => [String(m.enrollmentId), m.status]));
   const students = roster.map((r) => ({ ...r, status: statusOf.get(r.enrollmentId) ?? null }));
   const today = todayIST();
@@ -134,7 +136,7 @@ export async function markAttendance(tenant, auth, input, meta) {
     return {
       updateOne: {
         filter: { enrollmentId: r.enrollmentId, date: data.date },
-        update: { $set: { status, markedBy: auth.userId }, $setOnInsert: { academicYearId: year._id, classId: r.classId, sectionId: r.sectionId, studentId: r.studentId } },
+        update: { $set: { status, markedBy: auth.userId, classId: r.classId, sectionId: r.sectionId }, $setOnInsert: { academicYearId: year._id, studentId: r.studentId } },
         upsert: true,
       },
     };
@@ -154,9 +156,9 @@ export async function monthlyRegister(tenant, auth, query) {
   const year = await resolveYear(tenant);
   const days = daysOfMonth(f.month).filter((d) => d >= year.startDate && d <= year.endDate);
   if (!days.length) throw Errors.validation([{ path: 'month', message: `Choose a month inside the ${year.name} session` }]);
-  const [roster, marks, holidays] = await Promise.all([
-    sectionRoster(tenant, year, section._id),
-    tenant.models.StudentAttendance.find({ sectionId: section._id, date: { $gte: days[0], $lte: days.at(-1) } }).lean(),
+  const roster = await sectionRoster(tenant, year, section._id);
+  const [marks, holidays] = await Promise.all([
+    tenant.models.StudentAttendance.find({ enrollmentId: { $in: roster.map((r) => r.enrollmentId) }, date: { $gte: days[0], $lte: days.at(-1) } }).lean(),
     tenant.models.Holiday.find({ startDate: { $lte: days.at(-1) }, endDate: { $gte: days[0] }, $or: [{ classIds: { $size: 0 } }, { classIds: section.classId }] }).lean(),
   ]);
   const closed = new Map();

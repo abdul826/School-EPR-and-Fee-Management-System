@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { createTestContext } from './helpers/testContext.js';
 import { setupSchool, signIn, studentInput, PASSWORD } from './helpers/school.js';
@@ -172,8 +172,10 @@ describe('publishing', () => {
   it('never lets marks change after the results are published, even when both happen at once', async () => {
     const asha = await enrollmentOf('asha');
     const [pub, saved] = await Promise.all([A.admin.post(`/api/v1/exams/${exam.id}/publish`), save(A.teacher, sub.English.id, [{ enrollmentId: asha, marks: 55 }])]);
-    expect(pub.status).toBe(200);
+    // Either the marks landed first and publishing went through, or publishing noticed the change and must be repeated.
+    expect([200, 409]).toContain(pub.status);
     expect([200, 409]).toContain(saved.status);
+    if (pub.status === 409) expect((await A.admin.post(`/api/v1/exams/${exam.id}/publish`)).status).toBe(200);
     const published = await A.tenant.models.Exam.findById(exam.id).lean();
     const mark = await A.tenant.models.ExamMark.findOne({ examId: exam.id, enrollmentId: asha, subjectId: sub.English.id }).lean();
     expect(mark.updatedAt.getTime()).toBeLessThanOrEqual(published.publishedAt.getTime());
@@ -189,8 +191,10 @@ describe('publishing', () => {
   });
 });
 
+const pagesOf = (pdf) => (pdf.body.toString('latin1').match(/\/Type \/Page[^s]/g) ?? []).length;
+
 describe('admit cards and report cards', () => {
-  const pages = (pdf) => (pdf.body.toString('latin1').match(/\/Type \/Page[^s]/g) ?? []).length;
+  const pages = pagesOf;
 
   it('list who will be printed with the fees each still owes, so defaulters can be left out', async () => {
     const head = (await A.admin.post('/api/v1/fees/heads', { name: 'Tuition' })).body.data;
@@ -225,5 +229,52 @@ describe('admit cards and report cards', () => {
     expect(pages(await A.admin.getBinary(`/api/v1/exams/${exam.id}/report-cards/pdf`))).toBe(4);
     expect(pages(await A.admin.getBinary(`/api/v1/exams/${exam.id}/report-cards/pdf?sectionId=${A.classes['Class 1'].A}&exclude=${await enrollmentOf('chitra')}`))).toBe(2);
     expect((await B.admin.getBinary(`/api/v1/exams/${exam.id}/report-cards/pdf`)).status).toBe(404);
+  });
+});
+
+describe('things that happen at the same moment as publishing', () => {
+  it('publishing is refused when marks change while it is being checked, and works on the next try', async () => {
+    const asha = await enrollmentOf('asha');
+    await A.admin.post(`/api/v1/exams/${exam.id}/unpublish`, { reason: 'Checking concurrency' });
+    const original = A.tenant.models.ExamMark.find.bind(A.tenant.models.ExamMark);
+    const spy = vi.spyOn(A.tenant.models.ExamMark, 'find').mockImplementationOnce((...args) => ({
+      // A teacher saves a mark in the middle of the publish checks.
+      lean: async () => {
+        await save(A.teacher, sub.English.id, [{ enrollmentId: asha, marks: 77 }]);
+        return original(...args).lean();
+      },
+    }));
+    const raced = await A.admin.post(`/api/v1/exams/${exam.id}/publish`);
+    spy.mockRestore();
+    expect(raced.status).toBe(409);
+    expect((await A.tenant.models.Exam.findById(exam.id).lean()).status).toBe('DRAFT');
+    expect((await A.admin.post(`/api/v1/exams/${exam.id}/publish`)).status).toBe(200);
+  });
+
+  it('an exam edit is refused when marks are saved while it is being checked', async () => {
+    await A.admin.post(`/api/v1/exams/${exam.id}/unpublish`, { reason: 'Checking concurrency again' });
+    const asha = await enrollmentOf('asha');
+    const original = A.tenant.models.ExamMark.exists.bind(A.tenant.models.ExamMark);
+    const spy = vi.spyOn(A.tenant.models.ExamMark, 'exists').mockImplementationOnce((...args) => ({
+      then: (resolve, reject) => save(A.teacher, sub.English.id, [{ enrollmentId: asha, marks: 99 }]).then(() => original(...args)).then(resolve, reject),
+    }));
+    const raced = await A.admin.patch(`/api/v1/exams/${exam.id}`, { subjects: [{ ...subjects()[0], maxMarks: 100 }, subjects()[1]] });
+    spy.mockRestore();
+    expect(raced.status).toBe(409);
+    expect((await A.admin.patch(`/api/v1/exams/${exam.id}`, { subjects: [{ ...subjects()[0], maxMarks: 100 }, subjects()[1]] })).status).toBe(200);
+    await A.admin.post(`/api/v1/exams/${exam.id}/publish`);
+  });
+
+  it('a student who joins after publishing gets no report card (instead of a page of Fail), and a moved student keeps their marks', async () => {
+    const cards = async () => pagesOf(await A.admin.getBinary(`/api/v1/exams/${exam.id}/report-cards/pdf`));
+    const before = await cards();
+    await enroll('late', 'Late', 'A');
+    expect(await cards()).toBe(before);
+    // Moving a student to another section of the class: marks entered earlier still show in the new section's grid.
+    expect((await A.admin.patch(`/api/v1/students/${st.bilal.id}/enrollment`, { sectionId: A.classes['Class 1'].B })).status).toBe(200);
+    await A.admin.post(`/api/v1/exams/${exam.id}/unpublish`, { reason: 'Student moved' });
+    const moved = (await grid(A.admin, sub.English.id, 'B')).body.data.students.find((x) => x.studentId === st.bilal.id);
+    expect(moved.marks).toBe(70.5);
+    expect((await A.admin.get(`/api/v1/exams/${exam.id}/results`)).body.data.rows.find((r) => r.name === 'Bilal Kumar')).toMatchObject({ sectionName: 'B', total: 170 });
   });
 });

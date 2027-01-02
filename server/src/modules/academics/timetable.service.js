@@ -111,6 +111,9 @@ export async function setSlot(tenant, actor, input, meta) {
   const clash = await findClash(tenant, year._id, data, section._id);
   if (clash) throw new AppError(409, 'TEACHER_CLASH', `${n.teacher.get(String(data.teacherId))} already teaches ${n.cls.get(String(clash.classId))} ${n.section.get(String(clash.sectionId))} in period ${data.period} on this day`, [{ path: 'teacherId', message: 'Teacher is busy in this period' }]);
 
+  // Cover arranged for the old teacher or subject of this period no longer fits once it changes.
+  const before = await tenant.models.TimetableSlot.findOne({ academicYearId: year._id, sectionId: section._id, day: data.day, period: data.period }).lean();
+  const changed = before && (String(before.subjectId) !== data.subjectId || String(before.teacherId ?? '') !== String(data.teacherId ?? ''));
   let slot;
   try {
     slot = await tenant.models.TimetableSlot.findOneAndUpdate(
@@ -123,8 +126,16 @@ export async function setSlot(tenant, actor, input, meta) {
     if (err?.code === 11000) throw new AppError(409, 'TEACHER_CLASH', 'This teacher was just given another class in this period', [{ path: 'teacherId', message: 'Teacher is busy in this period' }]);
     throw err;
   }
+  if (changed) await dropFutureCover(tenant, section._id, data.period, data.day);
   await auditTenant(tenant, meta, { action: 'TIMETABLE_SLOT_SET', actorId: actor.userId, actorRole: actor.role, entityType: 'Section', entityId: section._id, metadata: { day: data.day, period: data.period, subjectId: data.subjectId, teacherId: data.teacherId ?? null } });
   return slotView(slot, n);
+}
+
+/** Removes cover still to come for one period of one weekday of a section. */
+async function dropFutureCover(tenant, sectionId, period, day) {
+  const covers = await tenant.models.Substitution.find({ sectionId, period, date: { $gte: todayIST() } }, { date: 1 }).lean();
+  const gone = covers.filter((c) => dayOfWeek(c.date) === day).map((c) => c._id);
+  if (gone.length) await tenant.models.Substitution.deleteMany({ _id: { $in: gone } });
 }
 
 const clearSchema = z.object({ sectionId: objectId, day: z.coerce.number().int().min(1).max(6), period: z.coerce.number().int().min(1).max(PERIODS) });
@@ -135,11 +146,7 @@ export async function clearSlot(tenant, actor, query, meta) {
   const slot = await tenant.models.TimetableSlot.findOneAndDelete({ academicYearId: year._id, sectionId: data.sectionId, day: data.day, period: data.period }).lean();
   if (!slot) throw Errors.notFound('That period is already empty');
   // Cover arranged for a period that no longer exists is removed with it.
-  if (slot.teacherId) {
-    const covers = await tenant.models.Substitution.find({ sectionId: data.sectionId, period: data.period, date: { $gte: todayIST() }, absentTeacherId: slot.teacherId }, { date: 1 }).lean();
-    const gone = covers.filter((c) => dayOfWeek(c.date) === data.day).map((c) => c._id);
-    if (gone.length) await tenant.models.Substitution.deleteMany({ _id: { $in: gone } });
-  }
+  await dropFutureCover(tenant, slot.sectionId, data.period, data.day);
   await auditTenant(tenant, meta, { action: 'TIMETABLE_SLOT_CLEARED', actorId: actor.userId, actorRole: actor.role, entityType: 'Section', entityId: slot.sectionId, metadata: { day: data.day, period: data.period } });
   return { deleted: true };
 }

@@ -166,3 +166,19 @@ describe('substitution', () => {
     expect(await A.tenant.models.Substitution.countDocuments({ date: MONDAY })).toBe(0);
   });
 });
+
+describe('cover and timetable changes', () => {
+  it('drops cover that no longer fits when the period gets another subject or teacher, and keeps it when nothing changes', async () => {
+    expect((await setSlot(A.admin, slot('Class 1', 'A', 1, 1, 'Science', 'ravi'))).status).toBe(200);
+    const body = { date: MONDAY, period: 1, sectionId: sec('Class 1', 'A'), substituteTeacherId: t.mohan.id };
+    expect((await A.admin.post('/api/v1/substitutions', body)).status).toBe(201);
+    expect((await setSlot(A.admin, slot('Class 1', 'A', 1, 1, 'Science', 'ravi'))).status).toBe(200);
+    expect(await A.tenant.models.Substitution.countDocuments({ date: MONDAY })).toBe(1);
+    expect((await setSlot(A.admin, slot('Class 1', 'A', 1, 1, 'English', 'ravi'))).status).toBe(200);
+    expect(await A.tenant.models.Substitution.countDocuments({ date: MONDAY })).toBe(0);
+    expect((await A.admin.post('/api/v1/substitutions', body)).status).toBe(201);
+    expect((await setSlot(A.admin, slot('Class 1', 'A', 1, 1, 'English', 'sita'))).status).toBe(409); // Sita teaches 1-B that period
+    expect((await setSlot(A.admin, slot('Class 1', 'A', 1, 1, 'English', null))).status).toBe(200);
+    expect(await A.tenant.models.Substitution.countDocuments({ date: MONDAY })).toBe(0);
+  });
+});

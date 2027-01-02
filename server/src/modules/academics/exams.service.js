@@ -156,8 +156,12 @@ export async function updateExam(tenant, actor, id, input, meta) {
     }
   }
   try {
-    const saved = await tenant.models.Exam.findOneAndUpdate({ _id: exam._id, status: 'DRAFT' }, { $set: set, $inc: { version: 1 } }, { returnDocument: 'after' }).lean();
-    if (!saved) throw new AppError(409, 'EXAM_PUBLISHED', 'Unpublish the results before changing the exam');
+    const saved = await tenant.models.Exam.findOneAndUpdate({ _id: exam._id, status: 'DRAFT', marksRevision: exam.marksRevision ?? 0, version: exam.version ?? 0 }, { $set: set, $inc: { version: 1 } }, { returnDocument: 'after' }).lean();
+    if (!saved) {
+      const now = await tenant.models.Exam.findById(exam._id, { status: 1 }).lean();
+      if (now?.status === 'PUBLISHED') throw new AppError(409, 'EXAM_PUBLISHED', 'Unpublish the results before changing the exam');
+      throw Errors.conflict('Marks or the exam were changed at the same moment. Please reload and try again.');
+    }
     await auditTenant(tenant, meta, { action: 'EXAM_UPDATED', actorId: actor.userId, actorRole: actor.role, entityType: 'Exam', entityId: exam._id, metadata: { fields: Object.keys(data) } });
     return examView(saved, await classNames(tenant));
   } catch (err) {
@@ -194,7 +198,8 @@ export async function getMarksGrid(tenant, auth, examId, query) {
   const f = parseWith(gridQuery, query);
   const exam = await loadExam(tenant, examId);
   const { year, section, subject } = await gridContext(tenant, auth, exam, f.sectionId, f.subjectId);
-  const [roster, marks] = await Promise.all([sectionRoster(tenant, year, section._id), tenant.models.ExamMark.find({ examId: exam._id, sectionId: section._id, subjectId: subject.subjectId }).lean()]);
+  const roster = await sectionRoster(tenant, year, section._id);
+  const marks = await tenant.models.ExamMark.find({ examId: exam._id, enrollmentId: { $in: roster.map((r) => r.enrollmentId) }, subjectId: subject.subjectId }).lean();
   const markOf = new Map(marks.map((m) => [String(m.enrollmentId), m]));
   return {
     examId: String(exam._id),
@@ -241,7 +246,7 @@ export async function saveMarks(ctx, tenant, auth, examId, input, meta) {
     return {
       updateOne: {
         filter: { examId: exam._id, enrollmentId: r.enrollmentId, subjectId: subject.subjectId },
-        update: { $set: { marks: e.absent ? null : (e.marks ?? null), absent: e.absent, enteredBy: auth.userId }, $setOnInsert: { studentId: r.studentId, sectionId: r.sectionId } },
+        update: { $set: { marks: e.absent ? null : (e.marks ?? null), absent: e.absent, enteredBy: auth.userId, sectionId: r.sectionId }, $setOnInsert: { studentId: r.studentId } },
         upsert: true,
       },
     };
@@ -249,8 +254,12 @@ export async function saveMarks(ctx, tenant, auth, examId, input, meta) {
   // The exam document is touched in the same transaction, so saving marks and publishing can never interleave:
   // marks either land before the results are published, or not at all.
   await withTransaction(ctx, async (session) => {
-    const open = await tenant.models.Exam.updateOne({ _id: exam._id, status: 'DRAFT' }, { $inc: { marksRevision: 1 } }, { session });
-    if (open.matchedCount !== 1) throw new AppError(409, 'MARKS_LOCKED', 'Results are published, so marks are locked. Ask the office to unpublish them.');
+    const open = await tenant.models.Exam.updateOne({ _id: exam._id, status: 'DRAFT', version: exam.version }, { $inc: { marksRevision: 1 } }, { session });
+    if (open.matchedCount !== 1) {
+      const now = await tenant.models.Exam.findById(exam._id, { status: 1 }).session(session).lean();
+      if (now?.status === 'PUBLISHED') throw new AppError(409, 'MARKS_LOCKED', 'Results are published, so marks are locked. Ask the office to unpublish them.');
+      throw Errors.conflict('The exam was changed while you were saving. Please reload and try again.');
+    }
     await tenant.models.ExamMark.bulkWrite(ops, { ordered: false, session });
   });
   await auditTenant(tenant, meta, { action: 'MARKS_SAVED', actorId: auth.userId, actorRole: auth.role, entityType: 'Exam', entityId: exam._id, metadata: { sectionId: String(section._id), subjectId: String(subject.subjectId), count: ops.length } });
@@ -333,8 +342,9 @@ export async function publishExam(tenant, actor, id, meta) {
   if (missing.length) {
     throw new AppError(409, 'MARKS_INCOMPLETE', `Marks are missing for ${missing.length} student(s). Enter them (or mark absent) before publishing.`, missing.slice(0, 20).map((r) => ({ path: r.enrollmentId, message: `${r.name} (${r.sectionName}): ${r.subjects.filter((x) => !x.entered).map((x) => x.subjectName).join(', ')}` })));
   }
-  const saved = await tenant.models.Exam.findOneAndUpdate({ _id: exam._id, status: 'DRAFT' }, { $set: { status: 'PUBLISHED', publishedAt: new Date(), publishedBy: actor.userId }, $inc: { version: 1 } }, { returnDocument: 'after' }).lean();
-  if (!saved) throw Errors.conflict('Results are already published');
+  // The completeness check above is only valid for the exam and marks as they were when it was loaded.
+  const saved = await tenant.models.Exam.findOneAndUpdate({ _id: exam._id, status: 'DRAFT', version: exam.version ?? 0, marksRevision: exam.marksRevision ?? 0 }, { $set: { status: 'PUBLISHED', publishedAt: new Date(), publishedBy: actor.userId }, $inc: { version: 1 } }, { returnDocument: 'after' }).lean();
+  if (!saved) throw Errors.conflict('The exam or its marks were changed while publishing. Please check the results and publish again.');
   await auditTenant(tenant, meta, { action: 'RESULTS_PUBLISHED', actorId: actor.userId, actorRole: actor.role, entityType: 'Exam', entityId: exam._id, metadata: { name: exam.name, students: rows.length } });
   return examView(saved, await classNames(tenant));
 }
@@ -395,7 +405,8 @@ export async function reportCards(tenant, examId, query = {}) {
   const year = await resolveYear(tenant, exam.academicYearId);
   const skip = excluded(f);
   const view = examView(exam, await classNames(tenant));
-  const rows = (await computeResults(tenant, exam, await getGrading(tenant))).filter((r) => (!f.sectionId || r.sectionId === f.sectionId) && !skip.has(r.enrollmentId));
+  // A student who joined after publishing has no marks: no card is better than a card full of Fail.
+  const rows = (await computeResults(tenant, exam, await getGrading(tenant))).filter((r) => r.result !== 'INCOMPLETE' && (!f.sectionId || r.sectionId === f.sectionId) && !skip.has(r.enrollmentId));
   rows.sort((a, b) => a.sectionName.localeCompare(b.sectionName) || (a.rollNo ?? 1e9) - (b.rollNo ?? 1e9) || a.name.localeCompare(b.name));
   return reportCardsPdf({ school: await schoolOf(tenant), session: year.name, cards: rows.map((row) => ({ exam: view, row })) });
 }

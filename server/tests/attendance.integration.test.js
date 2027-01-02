@@ -149,3 +149,22 @@ describe('staff attendance', () => {
     expect((await A.admin.put('/api/v1/attendance/staff', { date: TODAY, entries: [{ staffId: '000000000000000000000000', status: 'PRESENT' }] })).status).toBe(400);
   });
 });
+
+describe('a student who changes section', () => {
+  it('keeps their attendance history: it follows the student, not the section they were in when it was taken', async () => {
+    expect((await A.admin.patch(`/api/v1/students/${s.chitra.id}/enrollment`, { sectionId: A.classes['Class 1'].B })).status).toBe(200);
+    const oldRoster = (await roster(A.admin, { sectionId: sectionA1() })).body.data;
+    expect(oldRoster.students.map((x) => x.studentId)).not.toContain(s.chitra.id);
+    const reg = (await A.admin.get(`/api/v1/attendance/register?sectionId=${A.classes['Class 1'].B}&month=2026-07`)).body.data;
+    const chitra = reg.students.find((x) => x.studentId === s.chitra.id);
+    expect(chitra.cells[reg.days.indexOf('2026-07-15')]).toBe('P');
+    expect(chitra.present).toBeGreaterThan(0);
+    // Today's roll call in the new section shows the mark that was taken in the old one, and a correction updates it in place.
+    const today = (await roster(A.admin, { sectionId: A.classes['Class 1'].B })).body.data;
+    expect(today.students.find((x) => x.studentId === s.chitra.id).status).toBe('PRESENT');
+    const before = await A.tenant.models.StudentAttendance.countDocuments({ studentId: s.chitra.id });
+    await mark(A.admin, { sectionId: A.classes['Class 1'].B, date: TODAY, entries: [{ enrollmentId: today.students.find((x) => x.studentId === s.chitra.id).enrollmentId, status: 'ABSENT' }] });
+    expect(await A.tenant.models.StudentAttendance.countDocuments({ studentId: s.chitra.id })).toBe(before);
+    expect(String((await A.tenant.models.StudentAttendance.findOne({ studentId: s.chitra.id, date: TODAY }).lean()).sectionId)).toBe(A.classes['Class 1'].B);
+  });
+});
