@@ -73,6 +73,7 @@ Milestone status values: Planned · In Progress · Implemented · Tested · Comp
 ## Phase 7 — Academics & portals
 - Attendance (student/staff, holidays, Sunday block, register PDF), exams/marks/publish lock/ranks/report cards/admit cards (**Pass/Fail + % with per-school configurable grading policy — Q-06**), timetable clash guard, substitution, homework, conduct, Teacher portal (IMG-19), Parent portal (IMG-20…27).
 - **Tests:** publish lock, timetable clash, attendance holiday restriction, teacher scoping.
+- **Status: Completed 2027-01-02** (M7.1–M7.8, branch `phase-7/academics`; 544 server + 167 client tests; see `development_progress.md` and ADR-033). Student login creation is not built: STUDENT users need `linkedStudentIds` set by hand; messages are Phase 8.
 
 ## Phase 8 — Operations, analytics & messaging
 - Store & sales, salaries (bulk pay), expenses, Analytics (5 tabs), Advanced Analytics / P&L (6 tabs, IMG-15–18), WhatsApp Meta Cloud API (sandbox/test number, per-school credentials, daily quota), email, Socket.IO chat + announcements (tenant rooms), audit-log UI.

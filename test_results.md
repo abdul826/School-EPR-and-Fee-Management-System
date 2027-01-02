@@ -473,3 +473,15 @@ Note: one full server run timed out two suites because the laptop slept (test cl
 | `server/tests/homeworkPortal.integration.test.js` (added) — teacher overview: class-teacher section with every subject, subject teacher's section with only their subject, admin / parent 403, anonymous 401 | 1 | ✅ |
 | Existing tests adjusted: Report to office now sits on the Students tab | 3 | ✅ |
 | Client full run, lint, production build | 167 tests | ✅ |
+
+## 2027-01-02 — Milestone M7.8 (Phase 7 verification)
+
+| Check | Result |
+|---|---|
+| Authorization matrix (`authz-matrix.integration.test.js`, Phase 7 block): every role against 45 Phase 7 routes (anonymous 401, wrong role 403, out-of-scope teacher / other family 404) | ✅ |
+| Mutation checks (25): removing each guard (holiday over attendance, edit window, teacher scope, clash guard, publish completeness, publish / marks race, enrollment-based reads, portal child link, etc.) makes a test fail. 24 caught; the survivor ("exam editable while published") is intentional — a second guard (`status: DRAFT` in the update filter) still blocks it | ✅ |
+| Independent code review: no authorization bug; 4 findings fixed and tested (history read by enrollment, publish vs marks race, exam edit vs marks race, future cover dropped when a period changes) | ✅ |
+| Browser check on demo-school (owner): Attendance roll call (mark all present, one absent, save) and the monthly register with correct P / A / S cells and %; Exams and Timetable pages open; Settings → Results shows the pass rule and grade bands. Demo parent: Parent Portal and Fees & receipts | ✅ |
+| **Full server run** (`npm test -w server`, 36 files) | **544 tests ✅** |
+| **Full client run** (`npm test -w client`, 24 files) | **167 tests ✅** |
+| `npm run lint` and `npm run build -w client` | ✅ clean |

@@ -58,4 +58,4 @@ Verified by opening the 27 attached PNGs (`public/assets/aistudio/`).
 | `/console/admissions` | Status tabs with counts, search, table, detail drawer with history and allowed actions | Rejection requires a note. |
 | `/console/office-logins` | Table, create dialog (generated or chosen password), one-time temporary-password dialog, deactivate / reset with confirmation | SCHOOL_SUPER_ADMIN only. |
 | `/console/settings` | Branding, contact, public-website content with repeaters (highlights ≤8, leadership ≤4, why-us ≤8) | SCHOOL_ADMIN read-only. Saved branding is applied to the shell immediately. |
-| `/teacher`, `/portal` | Honest placeholders | Portals arrive in Phase 7. |
+| `/teacher`, `/portal` | Teacher portal and Parent / Student portal | Built in Phase 7 (M7.7). |

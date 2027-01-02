@@ -68,6 +68,8 @@
 | `whatsapp_logs`, `email_logs` | message logs (Phase 8) |
 
 ### B4. Academics & operations (Phase 7–8)
+**Implemented in Phase 7 (M7.1–M7.5):** `holidays`, `student_attendance`, `staff_attendance`, `exams` (embedded subjects with max / pass marks and date sheet; `status`, `version` and `marksRevision` optimistic guards), `exam_marks`, `timetable_slots` (the teacher-clash unique index is partial, on live periods), `substitutions`, `homework`, `conduct_ratings`; `school_settings.grading`. Attendance and marks are keyed by `enrollmentId` (`classId` / `sectionId` are copies written on every save, never used to read history), so Promotion Undo Services treats them as blockers. The list below is the planned design; Phase 8 collections are not built yet.
+
 `holidays`, `student_attendance` (unique `{enrollmentId, date}`), `staff_attendance` (unique `{staffId, date}`), `exams` (+ `status` `DRAFT/PUBLISHED`, `weightagePct`), `exam_marks` (unique `{examId, enrollmentId, subjectId}`), `timetable_slots` (unique `{academicYearId, day, period, teacherId}` + unique `{academicYearId, sectionId, day, period}`), `substitutions`, `homework`, `conduct_ratings` (unique `{enrollmentId, weekStart}`), `store_items`, `store_sales`, `salary_payments` (unique `{staffId, month}`), `expenses`, `chat_rooms`, `chat_messages`.
 
 ## Corrected collection count
