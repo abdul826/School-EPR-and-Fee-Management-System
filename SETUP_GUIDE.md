@@ -172,6 +172,20 @@ Sirf test mode hai, asli paisa nahi katta. Ye sab **optional** hai; iske bina Ca
 7. **Parent ki taraf se test**: Students → Give Access se parent login banao, parent se login karke **Fees & receipts → Pay online** dabao. Razorpay ke test UPI `success@razorpay` ya test card `4111 1111 1111 1111` (koi bhi future date aur CVV) use karo.
 8. Purane clone par `git pull` ke baad `npm install` aur `npm run tenant:sync-indexes -w server` zaroor chalao (naye collections ke indexes).
 
+## Phase 7 setup — Attendance, Exams, Timetable, Portals
+
+Naye school mein ye order follow karo (sab **School Super Admin / Admin** se):
+
+1. **Settings → Academic setup** mein classes, sections aur subjects ready hon, aur Teachers/Staff add hon. Section mein **class teacher** chuno (wahi attendance leta hai).
+2. **Settings → Results** (sirf Super Admin): pass percentage (default 33) aur "har subject pass hona chahiye" chuno; chaho to grade bands jodo. Ye exam publish hone se pehle set karo.
+3. **Attendance → Holidays**: school holidays daalo. Jis din attendance ho chuki ho us din holiday nahi lagti. Sunday hamesha band hai.
+4. **Timetable**: class chuno, period par click karke subject + teacher set karo. Ek teacher ek period mein do jagah nahi ho sakta. Subject teacher ko marks / homework ka access isi timetable se milta hai.
+5. **Teachers ko login**: Teachers/Staff → Give Access (mobile number se login). Teacher portal (`/teacher`) mein uske apne sections dikhte hain.
+6. **Exams & Results**: exam banao (subjects, max / pass marks, date sheet) → marks bharo → sab marks poore hon to **Publish**. Publish ke baad marks lock; galti ho to Unpublish (reason ke saath).
+7. **Parents**: Students → Give Access; parent `/portal` par bacche ki attendance, homework, results aur fees dekhta hai. Student login abhi app se nahi banta.
+
+Purane clone par `git pull` ke baad `npm install` aur `npm run tenant:sync-indexes -w server` zaroor chalao.
+
 ## Agar kuch galat ho
 
 | Problem | Kya karein |
@@ -199,7 +213,8 @@ Sirf test mode hai, asli paisa nahi katta. Ye sab **optional** hai; iske bina Ca
 | 4 | Fee Setup, Fee policies, Fee Generation (+Undo), student Fees section (extra charge, write-off, regenerate) |
 | 5 | Collect Fee (Cash / UPI QR / Cheque), receipts (Half-A4 + QR verify), Void, Advance Credit, Settings → Payments (UPI ID), Reports (payments + PDF, defaulters, items sold), Detailed Concessions |
 | 6 | Razorpay **test mode**: Settings → Payment Gateway (test keys ya OAuth, online payments switch), Parent portal **Fees & receipts + Pay online**, webhook, automatic reconciliation, refunds (Super Admin), Reports → Online payments |
-| 7–9 | Planned: attendance/exams/timetable/portals, analytics/WhatsApp, backup/PWA |
+| 7 | **Attendance** (roll call, monthly register + PDF, staff attendance, holidays), **Exams & Results** (marks, publish lock, ranks, report cards, admit cards), **Timetable** + substitutions, Settings → **Results** (pass rule), **Teacher portal**, **Parent / Student portal** (attendance, homework, conduct, results, timetable) |
+| 8–9 | Planned: operations/analytics/WhatsApp/chat, backup/PWA |
 
 ## Version history
 
@@ -209,3 +224,4 @@ Sirf test mode hai, asli paisa nahi katta. Ye sab **optional** hai; iske bina Ca
 | 2027-01-01 | 5 complete | Collect Fee, receipts, reports add hue; purane clone par `git pull` ke baad `npm install` aur `npm run tenant:sync-indexes -w server` chalao (naye collections ke indexes); UPI ID ke liye Settings → Payments |
 | 2027-01-01 | 6 — Razorpay | Razorpay test-mode setup steps add hue (Optional section); parent ke liye Fees & receipts + Pay online; `INTEGRATION_ENCRYPTION_KEY` (recommended) |
 | 2027-01-01 | 6 complete | Razorpay step list re-checked; account id ab exclusive nahi hai; `tenant:sync-indexes` phir chalana (payment_intents, refunds, webhook_events) |
+| 2027-01-02 | 7 complete | Academics: naya "Phase 7 setup" section; purane clone par `git pull` ke baad `npm install` aur `npm run tenant:sync-indexes -w server` phir chalao (attendance, exams, timetable ke indexes) |

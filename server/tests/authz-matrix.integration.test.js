@@ -254,6 +254,64 @@ describe('Phase 6 authorization matrix (School A host)', () => {
   }
 });
 
+/**
+ * Phase 7 (academics): the office and teachers where the teacher scope is then enforced by the service, the office only
+ * for set-up and publishing, parents and students only for the read-only portal, and only the teacher for the overview.
+ */
+const TEACHING = [...STAFF, 'TEACHER'];
+const LEARNER = ['PARENT', 'STUDENT'];
+const phase7 = [
+  ['GET /holidays', (c) => c.get('/api/v1/holidays'), only(TEACHING, 200)],
+  ['POST /holidays (invalid body)', (c) => c.post('/api/v1/holidays', {}), only(STAFF, 400)],
+  ['DELETE /holidays/:id', (c) => c.delete(`/api/v1/holidays/${NO_ID}`), only(STAFF, 404)],
+  ['GET /attendance/students (no section)', (c) => c.get('/api/v1/attendance/students'), only(TEACHING, 400)],
+  ['PUT /attendance/students (invalid body)', (c) => c.put('/api/v1/attendance/students', {}), only(TEACHING, 400)],
+  ['GET /attendance/register (no section)', (c) => c.get('/api/v1/attendance/register'), only(TEACHING, 400)],
+  ['GET /attendance/register/pdf (no section)', (c) => c.get('/api/v1/attendance/register/pdf'), only(TEACHING, 400)],
+  ['GET /attendance/staff', (c) => c.get('/api/v1/attendance/staff'), only(STAFF, 200)],
+  ['PUT /attendance/staff (invalid body)', (c) => c.put('/api/v1/attendance/staff', {}), only(STAFF, 400)],
+  ['GET /settings/grading', (c) => c.get('/api/v1/settings/grading'), only(STAFF, 200)],
+  ['PUT /settings/grading (invalid body)', (c) => c.put('/api/v1/settings/grading', {}), only(SUPER, 400)],
+  ['GET /exams', (c) => c.get('/api/v1/exams'), only(TEACHING, 200)],
+  ['POST /exams (invalid body)', (c) => c.post('/api/v1/exams', {}), only(STAFF, 400)],
+  ['GET /exams/:id', (c) => c.get(`/api/v1/exams/${NO_ID}`), only(TEACHING, 404)],
+  ['PATCH /exams/:id', (c) => c.patch(`/api/v1/exams/${NO_ID}`, {}), only(STAFF, 404)],
+  ['DELETE /exams/:id', (c) => c.delete(`/api/v1/exams/${NO_ID}`), only(STAFF, 404)],
+  ['GET /exams/:id/marks (no section)', (c) => c.get(`/api/v1/exams/${NO_ID}/marks`), only(TEACHING, 400)],
+  ['PUT /exams/:id/marks (invalid body)', (c) => c.put(`/api/v1/exams/${NO_ID}/marks`, {}), only(TEACHING, 400)],
+  ['GET /exams/:id/results', (c) => c.get(`/api/v1/exams/${NO_ID}/results`), only(TEACHING, 404)],
+  ['POST /exams/:id/publish', (c) => c.post(`/api/v1/exams/${NO_ID}/publish`, {}), only(STAFF, 404)],
+  ['POST /exams/:id/unpublish (no reason)', (c) => c.post(`/api/v1/exams/${NO_ID}/unpublish`, {}), only(STAFF, 400)],
+  ['GET /exams/:id/print-list', (c) => c.get(`/api/v1/exams/${NO_ID}/print-list`), only(STAFF, 404)],
+  ['GET /exams/:id/report-cards/pdf', (c) => c.get(`/api/v1/exams/${NO_ID}/report-cards/pdf`), only(STAFF, 404)],
+  ['GET /exams/:id/admit-cards/pdf', (c) => c.get(`/api/v1/exams/${NO_ID}/admit-cards/pdf`), only(STAFF, 404)],
+  ['GET /timetable/section/:id', (c) => c.get(`/api/v1/timetable/section/${NO_ID}`), only(TEACHING, 404)],
+  ['GET /timetable/teacher/:id', (c) => c.get(`/api/v1/timetable/teacher/${NO_ID}`), only(TEACHING, 404)],
+  ['PUT /timetable/slots (invalid body)', (c) => c.put('/api/v1/timetable/slots', {}), only(STAFF, 400)],
+  ['DELETE /timetable/slots (no query)', (c) => c.delete('/api/v1/timetable/slots'), only(STAFF, 400)],
+  ['GET /substitutions (no date)', (c) => c.get('/api/v1/substitutions'), only(STAFF, 400)],
+  ['POST /substitutions (invalid body)', (c) => c.post('/api/v1/substitutions', {}), only(STAFF, 400)],
+  ['DELETE /substitutions/:id', (c) => c.delete(`/api/v1/substitutions/${NO_ID}`), only(STAFF, 404)],
+  ['GET /homework (no section)', (c) => c.get('/api/v1/homework'), only(TEACHING, 400)],
+  ['POST /homework (invalid body)', (c) => c.post('/api/v1/homework', {}), only(TEACHING, 400)],
+  ['DELETE /homework/:id', (c) => c.delete(`/api/v1/homework/${NO_ID}`), only(TEACHING, 404)],
+  ['GET /conduct (no section)', (c) => c.get('/api/v1/conduct'), only(TEACHING, 400)],
+  ['PUT /conduct (invalid body)', (c) => c.put('/api/v1/conduct', {}), only(TEACHING, 400)],
+  ['GET /portal/academics/children', (c) => c.get('/api/v1/portal/academics/children'), only(LEARNER, 200)],
+  ...['attendance', 'homework', 'conduct', 'results', 'exam-schedule', 'timetable', 'report-cards/pdf'].map((k) => [`GET /portal/academics/children/:id/${k}`, (c) => c.get(`/api/v1/portal/academics/children/${NO_ID}/${k}`), only(LEARNER, 404)]),
+  ['GET /portal/teacher/overview', (c) => c.get('/api/v1/portal/teacher/overview'), only(['TEACHER'], 404)],
+];
+
+describe('Phase 7 authorization matrix (School A host)', () => {
+  for (const [label, call, expected] of phase7) {
+    it(label, async () => {
+      const actual = {};
+      for (const caller of ALL) actual[caller] = (await call(callers[caller])).status;
+      expect(actual).toEqual(expected);
+    });
+  }
+});
+
 describe('Phase 2 authorization matrix (School A host)', () => {
   for (const [label, call, expected] of matrix) {
     it(label, async () => {

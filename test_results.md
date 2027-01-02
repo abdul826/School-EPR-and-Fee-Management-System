@@ -425,3 +425,63 @@ Note: one full server run timed out two suites because the laptop slept (test cl
 | Config: production needs `INTEGRATION_ENCRYPTION_KEY`, Razorpay stays in test mode unless `RAZORPAY_ALLOW_LIVE` is set | ✅ |
 | Browser check on demo-school (local stand-in for the Razorpay API; Razorpay's hosted Checkout cannot accept a fake order): Settings → Payment Gateway connects, parent login shows Fees & receipts, Pay online creates a ₹1,750 order at the gateway (same amount as the button), a signed `payment.captured` webhook settles it, all bills Paid and receipt RCP-00002 appears as Online | ✅ |
 | **Totals** | **451 server + 137 client**, lint clean, production build passed |
+
+## 2027-01-02 — Milestone M7.1 (Holidays and attendance) — branch `phase-7/academics`
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/attendance.integration.test.js` (clock pinned to 15 Jul 2026) — holidays: office only, validation (name, order, session), whole school vs class-specific, listed for teachers, audited; roll call by the class teacher with Mark all present + absentee, correction never duplicates; teacher limited to own section (404), office all sections, School B 404; Sunday / holiday (whole school, class-specific) refused 409, future date 400; teacher edit window 7 days (403), office any day; student of another section 400, empty roll call 400; holiday over taken attendance 409, other class allowed; monthly register P / S / H / blank, totals, working days, PDF, teacher scope, month outside session 400; staff attendance office only, leave, Sunday 409, unknown staff 400 | 9 | ✅ |
+| Regression: promotion / Undo Services (new enrollment-linked records are recognised automatically) | 10 | ✅ |
+
+## 2027-01-02 — Milestone M7.2 (Grading, exams, marks, results, publish lock)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/exams.integration.test.js` — grading defaults, Super Admin only, validation (percent, duplicate bands), bands sorted; exam setup office only, validation (no subjects, pass > max, duplicate subject, end before start), duplicate name 409, School B 404; teachers see only exams of classes they teach; marks: class teacher all subjects of own section, timetable subject teacher only that subject and section, subject outside exam 400; marks over max / two decimals / negative / absent with marks / other section refused; results: totals, %, grade bands, tie → rank 1 and 1 then 3, absent counts as failed, incomplete unranked, subject failure fails above overall %, switchable; teachers see own sections' results; publish needs complete marks (details name the student and subject), locks marks for teacher and office, exam edit / delete 409, unpublish needs a reason and the office; publish and save at the same moment never change marks after publishing; removing a subject with marks or lowering the maximum below entered marks refused | 10 | ✅ |
+
+## 2027-01-02 — Milestone M7.3 (Report cards and admit cards)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/exams.integration.test.js` (added) — print list shows fees due per student up to a month (paid student 0, unpaid > 0), section filter, teacher 403; admit cards PDF: 4 students = 2 A4 pages, excluding two = 1 page, teacher 403; report cards: draft results 409 `RESULTS_NOT_PUBLISHED`, published = one page per student, section + exclude filters, other school 404 | 3 | ✅ |
+
+## 2027-01-02 — Milestone M7.4 (Timetable and substitutions)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/timetable.integration.test.js` — slot editing office only, validation (day, period, non-teaching staff), replace not duplicate, audited; teacher clash 409 `TEACHER_CLASH` naming the class, same teacher other period / day allowed, no-teacher periods allowed; three simultaneous saves for one teacher and period leave exactly one; teacher reads own section / own timetable only, cover duties shown, other school 404; clearing a period; cover plan: free teachers per period with counts, absent and busy teachers left out, Sunday 400, teacher 403; assigning cover takes absent teacher, class and subject from the timetable; refusals: busy, absent teacher, already covered, no timetabled teacher, non-teacher, past date; covering teacher counts as busy; remove cover; cover is removed with its period | 10 | ✅ |
+
+## 2027-01-02 — Milestone M7.5 (Homework, conduct, parent / student APIs)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `server/tests/homeworkPortal.integration.test.js` — homework: class teacher any subject, subject teacher only own subject and section, office, validation (title, due before given), other school 404, listing scoped to own sections, removal by author / class teacher / office and it disappears; conduct: week is Monday–Saturday, scores 0–10 whole numbers, future week 400, other section 404, correction never duplicates, subject teachers cannot rate; portal: linked children only (parent, student = self; sibling is not "self"), staff / teacher 403, another family's child 404 on every endpoint incl. report-card PDF, attendance month + session totals, bad month 400, homework with overdue flag, conduct with average, results hidden until published then Pass / Fail, %, ranks, report-card PDF, exam date sheet shows only upcoming papers, section timetable, anonymous 401, parent fee screens unchanged (student 403) | 10 | ✅ |
+
+## 2027-01-02 — Milestone M7.6 (Client: Attendance, Exams & Results, Timetable, Settings → Results)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/attendanceUi.test.jsx` — roll call (Mark all present, one absent, one save request); Sunday / holiday message and read-only when the teacher window is closed; register with Sunday cell, % and PDF link; staff attendance with leave, add / remove holiday with class choice; holiday refused when attendance exists; Settings → Results saves pass rule and bands (Super Admin only, hidden from School Admin) | 7 | ✅ |
+| `client/src/examsUi.test.jsx` — create exam (subjects, max / pass, date sheet); marks entry saves only changed rows, with Absent and decimals; results with Pass / missing marks and the publish refusal naming the student; published exam locks marks, unpublish needs a reason; print: fees-due badges, untick excludes, admit / report card links carry the exclude list, report cards disabled until published; timetable: set period, clash message then success, teacher's week, cover plan with free teachers, assign and remove cover | 9 | ✅ |
+| Client full run, lint, production build | 153 tests | ✅ |
+
+## 2027-01-02 — Milestone M7.7 (Client: Teacher and Parent portals)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/portals.test.jsx` — teacher: opens on roll call with the portal tabs; subject teacher told only the class teacher takes attendance / rates conduct; homework form offers only allowed subjects, posts, shows and removes; conduct needs all four scores (0–10) per row, saves with remark; marks entry for the class's exams only for that class's sections; own week and cover duties; no class yet message. parent: child, fees due with link to pay, attendance by day + session %; child switcher reloads data; homework, conduct, results with Pass / Fail, rank and report-card button, exam date sheet, timetable; empty states; student sees no fees link; no linked child; server error shown | 14 | ✅ |
+| `server/tests/homeworkPortal.integration.test.js` (added) — teacher overview: class-teacher section with every subject, subject teacher's section with only their subject, admin / parent 403, anonymous 401 | 1 | ✅ |
+| Existing tests adjusted: Report to office now sits on the Students tab | 3 | ✅ |
+| Client full run, lint, production build | 167 tests | ✅ |
+
+## 2027-01-02 — Milestone M7.8 (Phase 7 verification)
+
+| Check | Result |
+|---|---|
+| Authorization matrix (`authz-matrix.integration.test.js`, Phase 7 block): every role against 45 Phase 7 routes (anonymous 401, wrong role 403, out-of-scope teacher / other family 404) | ✅ |
+| Mutation checks (25): removing each guard (holiday over attendance, edit window, teacher scope, clash guard, publish completeness, publish / marks race, enrollment-based reads, portal child link, etc.) makes a test fail. 24 caught; the survivor ("exam editable while published") is intentional — a second guard (`status: DRAFT` in the update filter) still blocks it | ✅ |
+| Independent code review: no authorization bug; 4 findings fixed and tested (history read by enrollment, publish vs marks race, exam edit vs marks race, future cover dropped when a period changes) | ✅ |
+| Browser check on demo-school (owner): Attendance roll call (mark all present, one absent, save) and the monthly register with correct P / A / S cells and %; Exams and Timetable pages open; Settings → Results shows the pass rule and grade bands. Demo parent: Parent Portal and Fees & receipts | ✅ |
+| **Full server run** (`npm test -w server`, 36 files) | **544 tests ✅** |
+| **Full client run** (`npm test -w client`, 24 files) | **167 tests ✅** |
+| `npm run lint` and `npm run build -w client` | ✅ clean |

@@ -15,3 +15,4 @@ import './Certificate.js';
 import './FeeSetup.js';
 import './FeeBilling.js';
 import './Payments.js';
+import './Academics.js';

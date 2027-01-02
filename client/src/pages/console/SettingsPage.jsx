@@ -17,6 +17,7 @@ import { AcademicSetupPanel } from './AcademicSetupPanel';
 import { FeePoliciesPanel } from './fees/FeePoliciesPanel';
 import { PaymentSettingsPanel } from './fees/PaymentSettingsPanel';
 import { PaymentGatewayPanel } from './fees/PaymentGatewayPanel';
+import { GradingPanel } from './academics/GradingPanel';
 
 const text = (max) => z.string().max(max, `Use at most ${max} characters`);
 
@@ -290,6 +291,7 @@ const TABS = [
   { key: 'academic', label: 'Academic setup' },
   { key: 'fees', label: 'Fee policies' },
   { key: 'payments', label: 'Payments' },
+  { key: 'grading', label: 'Results', superOnly: true },
   { key: 'gateway', label: 'Payment Gateway', superOnly: true },
 ];
 
@@ -315,7 +317,7 @@ export function SettingsPage() {
           </button>
         ))}
       </div>
-      {tab === 'branding' ? <BrandingSettings /> : tab === 'academic' ? <AcademicSetupPanel /> : tab === 'payments' ? <PaymentSettingsPanel /> : tab === 'gateway' ? <PaymentGatewayPanel /> : <FeePoliciesPanel />}
+      {tab === 'branding' ? <BrandingSettings /> : tab === 'academic' ? <AcademicSetupPanel /> : tab === 'payments' ? <PaymentSettingsPanel /> : tab === 'gateway' ? <PaymentGatewayPanel /> : tab === 'grading' ? <GradingPanel /> : <FeePoliciesPanel />}
     </section>
   );
 }

@@ -57,6 +57,12 @@ export const schoolSettingsSchema = new mongoose.Schema(
       upiPayeeName: { type: String, trim: true, maxlength: 100 },
       receiptPrefix: { type: String, trim: true, uppercase: true, maxlength: 8, default: 'RCP' },
     },
+    // Results (Q-06): Pass/Fail and percentage; the pass rule is the school's own. Grade bands are optional.
+    grading: {
+      overallPassPercent: { type: Number, default: 33, min: 0, max: 100 },
+      subjectPassRequired: { type: Boolean, default: true },
+      gradeBands: { type: [{ _id: false, minPercent: { type: Number, min: 0, max: 100 }, grade: { type: String, trim: true, maxlength: 4 } }], default: [] },
+    },
     // Online payments (Phase 6): can be turned on only while a gateway link is ACTIVE.
     paymentsOnline: {
       enabled: { type: Boolean, default: false },

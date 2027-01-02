@@ -14,7 +14,8 @@ const StaffConsoleLayout = named(() => import('@/layouts/StaffConsoleLayout'), '
 const LoginPage = named(() => import('@/pages/auth/LoginPage'), 'LoginPage');
 const ChangePasswordPage = named(() => import('@/pages/auth/ChangePasswordPage'), 'ChangePasswordPage');
 const ParentFeesPage = named(() => import('@/pages/portal/ParentFeesPage'), 'ParentFeesPage');
-const PortalPlaceholderPage = named(() => import('@/pages/portal/PortalPlaceholderPage'), 'PortalPlaceholderPage');
+const TeacherPortalPage = named(() => import('@/pages/portal/TeacherPortalPage'), 'TeacherPortalPage');
+const ParentPortalPage = named(() => import('@/pages/portal/ParentPortalPage'), 'ParentPortalPage');
 const PublicHomePage = named(() => import('@/pages/public/PublicHomePage'), 'PublicHomePage');
 const ApplyPage = named(() => import('@/pages/public/ApplyPage'), 'ApplyPage');
 const DashboardPage = named(() => import('@/pages/console/DashboardPage'), 'DashboardPage');
@@ -31,6 +32,9 @@ const StaffPage = named(() => import('@/pages/console/StaffDirectoryPage'), 'Sta
 const TransportPage = named(() => import('@/pages/console/TransportPage'), 'TransportPage');
 const FeeSetupPage = named(() => import('@/pages/console/fees/FeeSetupPage'), 'FeeSetupPage');
 const FeeGenerationPage = named(() => import('@/pages/console/fees/FeeGenerationPage'), 'FeeGenerationPage');
+const AttendancePage = named(() => import('@/pages/console/academics/AttendancePage'), 'AttendancePage');
+const ExamsPage = named(() => import('@/pages/console/academics/ExamsPage'), 'ExamsPage');
+const TimetablePage = named(() => import('@/pages/console/academics/TimetablePage'), 'TimetablePage');
 const CollectFeePage = named(() => import('@/pages/console/fees/CollectFeePage'), 'CollectFeePage');
 const ReportsPage = named(() => import('@/pages/console/reports/ReportsPage'), 'ReportsPage');
 const ConcessionsPage = named(() => import('@/pages/console/reports/ConcessionsPage'), 'ConcessionsPage');
@@ -52,6 +56,9 @@ const consolePages = {
   'fee-setup': FeeSetupPage,
   'fee-generation': FeeGenerationPage,
   'collect-fee': CollectFeePage,
+  attendance: AttendancePage,
+  exams: ExamsPage,
+  timetable: TimetablePage,
   reports: ReportsPage,
   concessions: ConcessionsPage,
 };
@@ -133,7 +140,7 @@ export function AppRoutes() {
             path="/teacher"
             element={
               <RequireAuth roles={['TEACHER']}>
-                <PortalPlaceholderPage kind="teacher" />
+                <TeacherPortalPage />
               </RequireAuth>
             }
           />
@@ -149,7 +156,7 @@ export function AppRoutes() {
             path="/portal"
             element={
               <RequireAuth roles={['PARENT', 'STUDENT']}>
-                <PortalPlaceholderPage kind="parent" />
+                <ParentPortalPage />
               </RequireAuth>
             }
           />
