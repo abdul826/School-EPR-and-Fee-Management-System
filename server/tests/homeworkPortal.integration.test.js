@@ -191,3 +191,18 @@ describe('what a parent or student sees', () => {
     expect((await STU.get('/api/v1/portal/children')).status).toBe(403);
   });
 });
+
+describe("the teacher's portal overview", () => {
+  it('lists the sections a teacher is class teacher of or teaches, with only the subjects they may act on', async () => {
+    const classTeacher = (await A.teacher.get('/api/v1/portal/teacher/overview')).body.data;
+    expect(classTeacher.sections).toEqual([expect.objectContaining({ label: 'Class 1 \u2013 A', isClassTeacher: true })]);
+    expect(classTeacher.sections[0].subjects.map((s) => s.name)).toEqual(['English', 'Maths']);
+    const maths = (await T2.get('/api/v1/portal/teacher/overview')).body.data;
+    expect(maths.name).toBe('Maths Teacher');
+    expect(maths.sections).toEqual([expect.objectContaining({ label: 'Class 1 \u2013 B', isClassTeacher: false, subjects: [expect.objectContaining({ name: 'Maths' })] })]);
+    expect(maths.sections[0].subjects).toHaveLength(1);
+    expect((await A.admin.get('/api/v1/portal/teacher/overview')).status).toBe(403);
+    expect((await P1.get('/api/v1/portal/teacher/overview')).status).toBe(403);
+    expect((await new (P1.constructor)(app, A.host).get('/api/v1/portal/teacher/overview')).status).toBe(401);
+  });
+});

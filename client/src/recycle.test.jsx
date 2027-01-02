@@ -100,10 +100,12 @@ describe('recycle bin & report to office', () => {
   it('lets a class teacher report a student to the office from My class', async () => {
     const calls = renderAt('/teacher', {
       'GET /auth/me': me('TEACHER'),
+      'GET /portal/teacher/overview': () => ok({ staffId: id(900), name: 'Class Teacher', sections: [] }),
       'GET /students': () => page([student(103, 'Aman Singh'), student(104, 'Kiran Rao', { teacherReport: { isFlagged: true, reason: 'x' } })]),
       'POST /students/:id/report': () => ok({ isFlagged: true, reason: 'Absent for a week' }),
     });
     const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Students' }));
     expect(await screen.findByRole('heading', { name: /my class · class 1 – a/i })).toBeInTheDocument();
     expect(screen.getByText('Reported')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Report Aman Singh to office' }));

@@ -14,7 +14,8 @@ const StaffConsoleLayout = named(() => import('@/layouts/StaffConsoleLayout'), '
 const LoginPage = named(() => import('@/pages/auth/LoginPage'), 'LoginPage');
 const ChangePasswordPage = named(() => import('@/pages/auth/ChangePasswordPage'), 'ChangePasswordPage');
 const ParentFeesPage = named(() => import('@/pages/portal/ParentFeesPage'), 'ParentFeesPage');
-const PortalPlaceholderPage = named(() => import('@/pages/portal/PortalPlaceholderPage'), 'PortalPlaceholderPage');
+const TeacherPortalPage = named(() => import('@/pages/portal/TeacherPortalPage'), 'TeacherPortalPage');
+const ParentPortalPage = named(() => import('@/pages/portal/ParentPortalPage'), 'ParentPortalPage');
 const PublicHomePage = named(() => import('@/pages/public/PublicHomePage'), 'PublicHomePage');
 const ApplyPage = named(() => import('@/pages/public/ApplyPage'), 'ApplyPage');
 const DashboardPage = named(() => import('@/pages/console/DashboardPage'), 'DashboardPage');
@@ -139,7 +140,7 @@ export function AppRoutes() {
             path="/teacher"
             element={
               <RequireAuth roles={['TEACHER']}>
-                <PortalPlaceholderPage kind="teacher" />
+                <TeacherPortalPage />
               </RequireAuth>
             }
           />
@@ -155,7 +156,7 @@ export function AppRoutes() {
             path="/portal"
             element={
               <RequireAuth roles={['PARENT', 'STUDENT']}>
-                <PortalPlaceholderPage kind="parent" />
+                <ParentPortalPage />
               </RequireAuth>
             }
           />

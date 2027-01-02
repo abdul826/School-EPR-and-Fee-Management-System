@@ -5,6 +5,7 @@ import { authenticate, requireRole } from '../../middleware/authenticate.js';
 import { STAFF_ROLES } from './scope.js';
 import * as work from './homework.service.js';
 import * as portal from './portalAcademics.service.js';
+import { teacherOverview } from './teacherPortal.service.js';
 
 const TEACHING = [...STAFF_ROLES, 'TEACHER'];
 
@@ -52,6 +53,16 @@ export function portalAcademicRoutes(ctx) {
   router.get('/children/:id/report-cards/pdf', async (req, res) => {
     const pdf = await portal.reportCardPdf(req.tenant, req.auth, req.params.id);
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="report-card.pdf"', 'Cache-Control': 'private, no-store' }).send(pdf);
+  });
+  return router;
+}
+
+/** The teacher's own sections and subjects (class teacher of, or teaching through the timetable). TEACHER only. */
+export function teacherPortalRoutes(ctx) {
+  const router = Router();
+  router.use(csrfProtection(), authenticate(ctx), requireRole('TEACHER'));
+  router.get('/overview', async (req, res) => {
+    res.json({ success: true, data: await teacherOverview(req.tenant, req.auth) });
   });
   return router;
 }

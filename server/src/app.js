@@ -24,7 +24,7 @@ import { feeRoutes } from './modules/fees/fees.routes.js';
 import { reportRoutes } from './modules/reports/reports.routes.js';
 import { paymentRoutes, publicReceiptRoutes, receiptRoutes } from './modules/payments/payments.routes.js';
 import { attendanceRoutes, holidayRoutes } from './modules/academics/attendance.routes.js';
-import { conductRoutes, homeworkRoutes, portalAcademicRoutes } from './modules/academics/homework.routes.js';
+import { conductRoutes, homeworkRoutes, portalAcademicRoutes, teacherPortalRoutes } from './modules/academics/homework.routes.js';
 import { substitutionRoutes, timetableRoutes } from './modules/academics/timetable.routes.js';
 import { examRoutes, gradingRoutes } from './modules/academics/exams.routes.js';
 import { onlinePaymentRoutes, portalRoutes } from './modules/payments/portal.routes.js';
@@ -129,6 +129,7 @@ export function createApp(ctx) {
   tenantScoped.use('/homework', homeworkRoutes(ctx));
   tenantScoped.use('/conduct', conductRoutes(ctx));
   tenantScoped.use('/portal/academics', portalAcademicRoutes(ctx));
+  tenantScoped.use('/portal/teacher', teacherPortalRoutes(ctx));
   tenantScoped.use('/integrations', integrationRoutes(ctx));
   tenantScoped.use('/payments/online', onlinePaymentRoutes(ctx));
   tenantScoped.use('/portal', portalRoutes(ctx));

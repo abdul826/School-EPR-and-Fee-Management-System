@@ -464,3 +464,12 @@ Note: one full server run timed out two suites because the laptop slept (test cl
 | `client/src/attendanceUi.test.jsx` — roll call (Mark all present, one absent, one save request); Sunday / holiday message and read-only when the teacher window is closed; register with Sunday cell, % and PDF link; staff attendance with leave, add / remove holiday with class choice; holiday refused when attendance exists; Settings → Results saves pass rule and bands (Super Admin only, hidden from School Admin) | 7 | ✅ |
 | `client/src/examsUi.test.jsx` — create exam (subjects, max / pass, date sheet); marks entry saves only changed rows, with Absent and decimals; results with Pass / missing marks and the publish refusal naming the student; published exam locks marks, unpublish needs a reason; print: fees-due badges, untick excludes, admit / report card links carry the exclude list, report cards disabled until published; timetable: set period, clash message then success, teacher's week, cover plan with free teachers, assign and remove cover | 9 | ✅ |
 | Client full run, lint, production build | 153 tests | ✅ |
+
+## 2027-01-02 — Milestone M7.7 (Client: Teacher and Parent portals)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `client/src/portals.test.jsx` — teacher: opens on roll call with the portal tabs; subject teacher told only the class teacher takes attendance / rates conduct; homework form offers only allowed subjects, posts, shows and removes; conduct needs all four scores (0–10) per row, saves with remark; marks entry for the class's exams only for that class's sections; own week and cover duties; no class yet message. parent: child, fees due with link to pay, attendance by day + session %; child switcher reloads data; homework, conduct, results with Pass / Fail, rank and report-card button, exam date sheet, timetable; empty states; student sees no fees link; no linked child; server error shown | 14 | ✅ |
+| `server/tests/homeworkPortal.integration.test.js` (added) — teacher overview: class-teacher section with every subject, subject teacher's section with only their subject, admin / parent 403, anonymous 401 | 1 | ✅ |
+| Existing tests adjusted: Report to office now sits on the Students tab | 3 | ✅ |
+| Client full run, lint, production build | 167 tests | ✅ |

@@ -686,6 +686,11 @@ export const erpApi = createApi({
       transformResponse: unwrap,
       invalidatesTags: ['Academics'],
     }),
+    teacherOverview: build.query({
+      query: () => ({ url: '/portal/teacher/overview' }),
+      transformResponse: unwrap,
+      providesTags: ['Academics'],
+    }),
     portalAcademicChildren: build.query({
       query: () => ({ url: '/portal/academics/children' }),
       transformResponse: unwrap,
@@ -867,6 +872,7 @@ export const {
   useRemoveHomeworkMutation,
   useConductSheetQuery,
   useSaveConductMutation,
+  useTeacherOverviewQuery,
   usePortalAcademicChildrenQuery,
   usePortalChildAttendanceQuery,
   usePortalChildHomeworkQuery,
